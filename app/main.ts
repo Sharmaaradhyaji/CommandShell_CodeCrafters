@@ -8,8 +8,17 @@ const rl = createInterface({
 rl.setPrompt("$ ");
 rl.prompt();
 
+const shellBuiltins = ["type", "echo", "exit"];
+
 const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
+    case "type":
+      if (shellBuiltins.includes(parts[1])) {
+        console.log(`${parts[1]} is a shell builtin`);
+      } else {
+        console.log(`${parts[1]}: command not found`);
+      }
+      break;
     case "echo":
       const command = parts.slice(1).join(" ");
       console.log(`${command}`);
