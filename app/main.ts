@@ -8,13 +8,22 @@ const rl = createInterface({
 rl.setPrompt("$ ");
 rl.prompt();
 
+const processShellCommand = (command: string) => {
+  switch (command) {
+    case "echo":
+      console.log(`${command}`);
+      break;
+    case "exit":
+      rl.close();
+      break;
+    default:
+      console.log(`${command}: command not found`);
+  }
+}
+
 rl.on("line", (line) => {
   const command = line.trim();  
-  if(command === "exit") {
-    rl.close();
-  } else {
-    console.log(`${command}: command not found`);
-  }
+  processShellCommand(command);
   rl.prompt();
 })
 
