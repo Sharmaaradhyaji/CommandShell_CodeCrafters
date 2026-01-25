@@ -40,10 +40,12 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       } else {
         console.log(`${parts[1]}: not found`);
       }
+      rl.prompt();
       break;
     case "echo":
       const command = parts.slice(1).join(" ");
       console.log(`${command}`);
+      rl.prompt();
       break;
     case "exit":
       rl.close();
@@ -53,6 +55,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
 
       if (!executablePath) {
         console.log(`${commandName}: command not found`);
+        rl.prompt();
         break;
       }
 
@@ -64,8 +67,12 @@ const processShellCommand = (commandName: string, parts: string[]) => {
 
       child.on("error", (err) => {
         console.error(`Error executing ${commandName}:`, err.message);
+        rl.prompt();
       });
 
+      child.on("close", () => {
+        rl.prompt();
+      });
       break;
   }
 };
@@ -74,7 +81,6 @@ rl.on("line", (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
   processShellCommand(parts[0], parts);
-  rl.prompt();
 });
 
 rl.on("close", () => {
