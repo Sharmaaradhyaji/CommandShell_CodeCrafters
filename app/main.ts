@@ -8,8 +8,8 @@ const rl = createInterface({
 rl.setPrompt("$ ");
 rl.prompt();
 
-const processShellCommand = (command: string) => {
-  switch (command) {
+const processShellCommand = (commandName: string, command: string) => {
+  switch (commandName) {
     case "echo":
       console.log(`${command}`);
       break;
@@ -23,7 +23,8 @@ const processShellCommand = (command: string) => {
 
 rl.on("line", (line) => {
   const command = line.trim();  
-  processShellCommand(command);
+  const parts = command.split(/\s+/);
+  processShellCommand(parts[0], command);
   rl.prompt();
 })
 
