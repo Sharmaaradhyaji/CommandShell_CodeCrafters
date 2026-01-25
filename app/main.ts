@@ -75,6 +75,15 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       console.log(process.cwd());
       rl.prompt();
       break;
+    case "cd":
+      const targetDir = parts[1] || process.env.HOME || "/";
+      try {
+        process.chdir(targetDir);
+      } catch (err) {
+        console.log(`${targetDir}: No such file or directory`);
+      }
+      rl.prompt();
+      break;
     case "exit":
       rl.close();
       break;
