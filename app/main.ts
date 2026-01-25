@@ -53,7 +53,6 @@ const executablePath = (commandName: string, parts: string[]) => {
     rl.prompt();
   });
 
-  rl.prompt();
 };
 
 const processShellCommand = (commandName: string, parts: string[]) => {
