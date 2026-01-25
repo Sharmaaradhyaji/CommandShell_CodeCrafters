@@ -12,7 +12,7 @@ const rl = createInterface({
 rl.setPrompt("$ ");
 rl.prompt();
 
-const shellBuiltins = ["type", "echo", "exit"];
+const shellBuiltins = ["type", "echo", "exit", "pwd"];
 
 const findExecutablePath = (command: string): string | null => {
   const pathVar = process.env.PATH || "";
