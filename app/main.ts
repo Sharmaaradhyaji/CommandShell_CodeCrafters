@@ -9,7 +9,7 @@ const rl = createInterface({
   output: process.stdout,
 });
 
-rl.setPrompt("$ ");
+// rl.setPrompt("$ ");
 rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit"];
