@@ -8,23 +8,24 @@ const rl = createInterface({
 rl.setPrompt("$ ");
 rl.prompt();
 
-const processShellCommand = (commandName: string, command: string) => {
+const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "echo":
+      const command = parts.slice(1).join(" ");
       console.log(`${command}`);
       break;
     case "exit":
       rl.close();
       break;
     default:
-      console.log(`${command}: command not found`);
+      console.log(`${parts.join(" ")}: command not found`);
   }
 }
 
 rl.on("line", (line) => {
   const command = line.trim();  
   const parts = command.split(/\s+/);
-  processShellCommand(parts[0], command);
+  processShellCommand(parts[0], parts);
   rl.prompt();
 })
 
