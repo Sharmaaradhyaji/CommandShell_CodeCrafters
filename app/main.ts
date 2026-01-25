@@ -2,6 +2,7 @@ import { createInterface } from "readline";
 import path from "node:path";
 import { accessSync } from "node:fs";
 import { constants } from "node:fs/promises";
+import { spawn } from "node:child_process";
 
 const rl = createInterface({
   input: process.stdin,
@@ -34,11 +35,9 @@ const processShellCommand = (commandName: string, parts: string[]) => {
     case "type":
       if (shellBuiltins.includes(parts[1])) {
         console.log(`${parts[1]} is a shell builtin`);
-      }
-      else if (findExecutablePath(parts[1])) {
+      } else if (findExecutablePath(parts[1])) {
         console.log(`${parts[1]} is ${findExecutablePath(parts[1])}`);
-      }
-      else {
+      } else {
         console.log(`${parts[1]}: not found`);
       }
       break;
@@ -50,16 +49,33 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       rl.close();
       break;
     default:
-      console.log(`${parts.join(" ")}: command not found`);
+      const executablePath = findExecutablePath(commandName);
+
+      if (!executablePath) {
+        console.log(`${commandName}: command not found`);
+        break;
+      }
+
+      const args = parts.slice(1);
+
+      const child = spawn(executablePath, args, {
+        stdio: "inherit", 
+      });
+
+      child.on("error", (err) => {
+        console.error(`Error executing ${commandName}:`, err.message);
+      });
+
+      break;
   }
-}
+};
 
 rl.on("line", (line) => {
-  const command = line.trim();  
+  const command = line.trim();
   const parts = command.split(/\s+/);
   processShellCommand(parts[0], parts);
   rl.prompt();
-})
+});
 
 rl.on("close", () => {
   process.exit(0);
