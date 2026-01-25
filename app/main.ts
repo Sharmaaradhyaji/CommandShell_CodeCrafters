@@ -5,6 +5,7 @@ const rl = createInterface({
   output: process.stdout,
 });
 
-rl.question("$ ", (answer) => {
+rl.question("$ ", (command) => {
+  console.log(`You entered: ${command}. ${command} not found.`);
   rl.close();
-});
+})
