@@ -9,7 +9,7 @@ const rl = createInterface({
   output: process.stdout,
 });
 
-// rl.setPrompt("$ ");
+rl.setPrompt("$ ");
 rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit"];
@@ -52,8 +52,6 @@ const executablePath = (commandName: string, parts: string[]) => {
   child.on("error", (err) => {
     rl.prompt();
   });
-
-  rl.prompt();
 };
 
 const processShellCommand = (commandName: string, parts: string[]) => {
