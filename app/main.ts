@@ -10,7 +10,6 @@ const rl = createInterface({
 });
 
 rl.setPrompt("$ ");
-rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit"];
 
@@ -28,6 +27,25 @@ const findExecutablePath = (command: string): string | null => {
     }
   }
   return null;
+};
+
+const executablePath = (commandName: string, parts: string[]) => {
+  const executablePath = findExecutablePath(commandName);
+
+  if (!executablePath) {
+    console.log(`${commandName}: command not found`);
+    return;
+  }
+
+  const args = parts.slice(1);
+
+  const child = spawn(executablePath, args, {
+    stdio: "inherit",
+  });
+
+  child.on("error", (err) => {
+    console.error(`Error executing ${commandName}:`, err.message);
+  });
 };
 
 const processShellCommand = (commandName: string, parts: string[]) => {
@@ -49,23 +67,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       rl.close();
       break;
     default:
-      const executablePath = findExecutablePath(commandName);
-
-      if (!executablePath) {
-        console.log(`${commandName}: command not found`);
-        break;
-      }
-
-      const args = parts.slice(1);
-
-      const child = spawn(executablePath, args, {
-        stdio: "inherit", 
-      });
-
-      child.on("error", (err) => {
-        console.error(`Error executing ${commandName}:`, err.message);
-      });
-
+      executablePath(commandName, parts);
       break;
   }
 };
