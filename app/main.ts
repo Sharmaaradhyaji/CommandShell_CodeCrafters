@@ -11,6 +11,9 @@ const rl = createInterface({
 
 rl.setPrompt("$ ");
 
+// Start the REPL
+rl.prompt();
+
 const shellBuiltins = ["type", "echo", "exit"];
 
 const findExecutablePath = (command: string): string | null => {
@@ -29,31 +32,34 @@ const findExecutablePath = (command: string): string | null => {
   return null;
 };
 
-const executablePath = (commandName: string, parts: string[]) => {
+const executablePath = async (commandName: string, parts: string[]) => {
   const executablePath = findExecutablePath(commandName);
 
   if (!executablePath) {
     console.log(`${commandName}: command not found`);
-    rl.prompt();  
     return;
   }
 
   const args = parts.slice(1);
 
-  const child = spawn(executablePath, args, {
-    stdio: "inherit",
-  });
+  return new Promise<void>((resolve, reject) => {
+    const child = spawn(executablePath, args, {
+      stdio: "inherit",
+      argv0: commandName,
+    });
 
-  child.on("exit", () => {
-    rl.prompt(); 
-  });
+    child.on("exit", () => {
+      resolve();
+    });
 
-  child.on("error", (err) => {
-    console.error(`Error executing ${commandName}:`, err.message);
+    child.on("error", (err) => {
+      console.error(`Error executing ${commandName}:`, err.message);
+      reject(err);
+    });
   });
 };
 
-const processShellCommand = (commandName: string, parts: string[]) => {
+const processShellCommand = async (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "type":
       if (shellBuiltins.includes(parts[1])) {
@@ -72,15 +78,15 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       rl.close();
       break;
     default:
-      executablePath(commandName, parts);
+      await executablePath(commandName, parts);
       break;
   }
 };
 
-rl.on("line", (line) => {
+rl.on("line", async (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
-  processShellCommand(parts[0], parts);
+  await processShellCommand(parts[0], parts);
   rl.prompt();
 });
 
