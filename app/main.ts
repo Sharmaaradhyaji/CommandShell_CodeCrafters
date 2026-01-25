@@ -2,7 +2,7 @@ import { createInterface } from "readline";
 import path from "node:path";
 import { accessSync } from "node:fs";
 import { constants } from "node:fs/promises";
-import { spawn } from "node:child_process";
+import { exec } from "node:child_process";
 
 const rl = createInterface({
   input: process.stdin,
@@ -10,6 +10,9 @@ const rl = createInterface({
 });
 
 rl.setPrompt("$ ");
+
+// Start the REPL
+rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit"];
 
@@ -29,31 +32,32 @@ const findExecutablePath = (command: string): string | null => {
   return null;
 };
 
-const executablePath = (commandName: string, parts: string[]) => {
+const executablePath = async (commandName: string, parts: string[]) => {
   const executablePath = findExecutablePath(commandName);
 
   if (!executablePath) {
     console.log(`${commandName}: command not found`);
-    rl.prompt();  
     return;
   }
 
   const args = parts.slice(1);
+  const fullCommand = `${executablePath} ${args.join(" ")}`;
 
-  const child = spawn(executablePath, args, {
-    stdio: "inherit",
-  });
-
-  child.on("exit", () => {
-    rl.prompt(); 
-  });
-
-  child.on("error", (err) => {
-    console.error(`Error executing ${commandName}:`, err.message);
+  return new Promise<void>((resolve, reject) => {
+    exec(fullCommand, (error, stdout, stderr) => {
+      if (stdout) process.stdout.write(stdout);
+      if (stderr) process.stderr.write(stderr);
+      if (error) {
+        console.error(`Error executing ${commandName}:`, error.message);
+        reject(error);
+      } else {
+        resolve();
+      }
+    });
   });
 };
 
-const processShellCommand = (commandName: string, parts: string[]) => {
+const processShellCommand = async (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "type":
       if (shellBuiltins.includes(parts[1])) {
@@ -72,15 +76,15 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       rl.close();
       break;
     default:
-      executablePath(commandName, parts);
+      await executablePath(commandName, parts);
       break;
   }
 };
 
-rl.on("line", (line) => {
+rl.on("line", async (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
-  processShellCommand(parts[0], parts);
+  await processShellCommand(parts[0], parts);
   rl.prompt();
 });
 
