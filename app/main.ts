@@ -1,4 +1,5 @@
 import { createInterface } from "readline";
+import path from "node:path";
 
 const rl = createInterface({
   input: process.stdin,
@@ -9,13 +10,18 @@ rl.setPrompt("$ ");
 rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit"];
+const executables = ["ls", "cat", "grep", "node"];
 
 const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "type":
       if (shellBuiltins.includes(parts[1])) {
         console.log(`${parts[1]} is a shell builtin`);
-      } else {
+      }
+      else if (executables.includes(parts[1])) {
+        console.log(`${parts[1]} is ${process.execPath}`);
+      }
+      else {
         console.log(`${parts[1]}: not found`);
       }
       break;
