@@ -30,7 +30,7 @@ const findExecutablePath = (command: string): string | null => {
   return null;
 };
 
-const processShellCommand = (commandName: string, parts: string[]) => {
+const processShellCommand = async (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "type":
       if (shellBuiltins.includes(parts[1])) {
@@ -66,14 +66,21 @@ const processShellCommand = (commandName: string, parts: string[]) => {
         console.error(`Error executing ${commandName}:`, err.message);
       });
 
+      await new Promise<void>((resolve, reject) => {
+        child.on("close", (code) => {
+          resolve();
+        });
+        child.on("error", reject);
+      });
+
       break;
   }
 };
 
-rl.on("line", (line) => {
+rl.on("line", async (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
-  processShellCommand(parts[0], parts);
+  await processShellCommand(parts[0], parts);
   rl.prompt();
 });
 
