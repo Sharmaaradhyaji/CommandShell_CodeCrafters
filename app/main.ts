@@ -6,6 +6,6 @@ const rl = createInterface({
 });
 
 rl.question("$ ", (command) => {
-  console.log(`You entered: ${command}. ${command} not found.`);
+  console.log(`${command} not found`);
   rl.close();
 })
