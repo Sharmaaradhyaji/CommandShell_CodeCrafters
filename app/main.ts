@@ -71,6 +71,10 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       console.log(`${command}`);
       rl.prompt();
       break;
+    case "pwd": 
+      console.log(process.cwd());
+      rl.prompt();
+      break;
     case "exit":
       rl.close();
       break;
