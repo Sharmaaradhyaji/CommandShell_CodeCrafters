@@ -9,9 +9,16 @@ rl.setPrompt("$ ");
 rl.prompt();
 
 const processShellCommand = (command: string) => {
-  switch (command) {
+  const parts = command.split(" ");
+  const cmd = parts[0];
+  
+  switch (cmd) {
     case "echo":
-      console.log(`${command}`);
+      if (parts.length > 1) {
+        console.log(parts.slice(1).join(" "));
+      } else {
+        console.log("");
+      }
       break;
     case "exit":
       rl.close();
