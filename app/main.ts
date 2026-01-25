@@ -1,5 +1,6 @@
 import { createInterface } from "readline";
 import path from "node:path";
+import { constants, accessSync } from "node:fs";
 
 const rl = createInterface({
   input: process.stdin,
@@ -10,7 +11,6 @@ rl.setPrompt("$ ");
 rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit"];
-const executables = ["ls", "cat", "grep", "node"];
 
 const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
@@ -18,11 +18,26 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       if (shellBuiltins.includes(parts[1])) {
         console.log(`${parts[1]} is a shell builtin`);
       }
-      else if (executables.includes(parts[1])) {
-        console.log(`${parts[1]} is ${process.execPath}`);
-      }
       else {
-        console.log(`${parts[1]}: not found`);
+        const pathEnv = process.env.PATH || "";
+        const pathDirs = pathEnv.split(path.delimiter);
+        let found = false;
+        
+        for (const dir of pathDirs) {
+          const fullPath = path.join(dir, parts[1]);
+          try {
+            accessSync(fullPath, constants.X_OK);
+            console.log(`${parts[1]} is ${fullPath}`);
+            found = true;
+            break;
+          } catch (err) {
+            // File doesn't exist or no execute permission, continue searching
+          }
+        }
+        
+        if (!found) {
+          console.log(`${parts[1]}: not found`);
+        }
       }
       break;
     case "echo":
