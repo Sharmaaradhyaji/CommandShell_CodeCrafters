@@ -10,6 +10,7 @@ const rl = createInterface({
 });
 
 rl.setPrompt("$ ");
+rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit"];
 
@@ -41,16 +42,18 @@ const executablePath = (commandName: string, parts: string[]) => {
   const args = parts.slice(1);
 
   const child = spawn(executablePath, args, {
-    stdio: "inherit",
+    stdio: "inherit", argv0: commandName
   });
 
-  child.on("exit", () => {
-    rl.prompt(); 
+  child.on("exit", (code) => {
+    rl.prompt();
   });
 
   child.on("error", (err) => {
-    console.error(`Error executing ${commandName}:`, err.message);
+    rl.prompt();
   });
+
+  rl.prompt();
 };
 
 const processShellCommand = (commandName: string, parts: string[]) => {
