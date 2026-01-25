@@ -11,6 +11,9 @@ const rl = createInterface({
 
 rl.setPrompt("$ ");
 
+// Start the REPL
+rl.prompt();
+
 const shellBuiltins = ["type", "echo", "exit"];
 
 const findExecutablePath = (command: string): string | null => {
@@ -34,18 +37,17 @@ const executablePath = (commandName: string, parts: string[]) => {
 
   if (!executablePath) {
     console.log(`${commandName}: command not found`);
-    rl.prompt();  
     return;
   }
 
   const args = parts.slice(1);
 
-  const child = spawn(executablePath, args, {
+  const child = spawn(executablePath, [commandName, ...args], {
     stdio: "inherit",
   });
 
   child.on("exit", () => {
-    rl.prompt(); 
+    // rl.prompt() is called by the main line handler
   });
 
   child.on("error", (err) => {
