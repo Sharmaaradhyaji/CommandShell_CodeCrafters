@@ -2,7 +2,7 @@ import { createInterface } from "readline";
 import path from "node:path";
 import { accessSync } from "node:fs";
 import { constants } from "node:fs/promises";
-import { spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 
 const rl = createInterface({
   input: process.stdin,
@@ -30,7 +30,7 @@ const findExecutablePath = (command: string): string | null => {
   return null;
 };
 
-const processShellCommand = (commandName: string, parts: string[]) => {
+const processShellCommand = async (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "type":
       if (shellBuiltins.includes(parts[1])) {
@@ -58,22 +58,17 @@ const processShellCommand = (commandName: string, parts: string[]) => {
 
       const args = parts.slice(1);
 
-      const child = spawn(executablePath, args, {
-        stdio: "inherit", 
+      execFileSync(executablePath, args, {
+        stdio: "inherit",
       });
-
-      child.on("error", (err) => {
-        console.error(`Error executing ${commandName}:`, err.message);
-      });
-
       break;
   }
 };
 
-rl.on("line", (line) => {
+rl.on("line", async (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
-  processShellCommand(parts[0], parts);
+  await processShellCommand(parts[0], parts);
   rl.prompt();
 });
 
