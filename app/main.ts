@@ -16,7 +16,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       if (shellBuiltins.includes(parts[1])) {
         console.log(`${parts[1]} is a shell builtin`);
       } else {
-        console.log(`${parts[1]}: command not found`);
+        console.log(`${parts[1]}: not found`);
       }
       break;
     case "echo":
