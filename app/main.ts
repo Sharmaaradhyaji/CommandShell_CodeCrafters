@@ -11,7 +11,9 @@ rl.prompt();
 const processShellCommand = (commandName: string, command: string) => {
   switch (commandName) {
     case "echo":
-      console.log(`${command}`);
+      const parts = command.split(/\s+/);
+      const args = parts.slice(1).join(' ');
+      console.log(args);
       break;
     case "exit":
       rl.close();
