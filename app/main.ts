@@ -46,6 +46,10 @@ const executablePath = (commandName: string, parts: string[]) => {
   child.on("error", (err) => {
     console.error(`Error executing ${commandName}:`, err.message);
   });
+  
+  child.on("close", (code) => {
+    rl.prompt();
+  });
 };
 
 const processShellCommand = (commandName: string, parts: string[]) => {
@@ -75,9 +79,18 @@ const processShellCommand = (commandName: string, parts: string[]) => {
 rl.on("line", (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
-  processShellCommand(parts[0], parts);
-  rl.prompt();
+  const commandName = parts[0];
+  
+  processShellCommand(commandName, parts);
+  
+  // Only show prompt immediately for builtin commands
+  if (shellBuiltins.includes(commandName)) {
+    rl.prompt();
+  }
 });
+
+// Start the shell with initial prompt
+rl.prompt();
 
 rl.on("close", () => {
   process.exit(0);
