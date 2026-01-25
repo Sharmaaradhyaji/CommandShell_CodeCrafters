@@ -39,18 +39,19 @@ const executablePath = (commandName: string, parts: string[]) => {
     return;
   }
 
-  const args = parts.slice(1);
+  const args = [commandName, ...parts.slice(1)];
 
   const child = spawn(executablePath, args, {
-    stdio: "inherit",
+    stdio: 'inherit',
   });
 
-  child.on("exit", () => {
-    rl.prompt(); 
+  child.on('exit', () => {
+    rl.prompt();
   });
 
-  child.on("error", (err) => {
+  child.on('error', (err) => {
     console.error(`Error executing ${commandName}:`, err.message);
+    rl.prompt();
   });
 };
 
@@ -64,10 +65,12 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       } else {
         console.log(`${parts[1]}: not found`);
       }
+      rl.prompt();
       break;
     case "echo":
       const command = parts.slice(1).join(" ");
       console.log(`${command}`);
+      rl.prompt();
       break;
     case "exit":
       rl.close();
@@ -82,7 +85,6 @@ rl.on("line", (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
   processShellCommand(parts[0], parts);
-  rl.prompt();
 });
 
 rl.on("close", () => {
