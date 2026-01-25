@@ -2,7 +2,7 @@ import { createInterface } from "readline";
 import path from "node:path";
 import { accessSync } from "node:fs";
 import { constants } from "node:fs/promises";
-import { spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 
 const rl = createInterface({
   input: process.stdin,
@@ -41,16 +41,11 @@ const executablePath = (commandName: string, parts: string[]) => {
 
   const args = parts.slice(1);
 
-  const child = spawn(executablePath, args, {
-    stdio: "inherit",
-  });
-
-  child.on("exit", () => {
-    rl.prompt(); 
-  });
-
-  child.on("error", (err) => {
-    console.error(`Error executing ${commandName}:`, err.message);
+  execFile(executablePath, args, { stdio: 'inherit' }, (error) => {
+    if (error) {
+      console.error(`Error executing ${commandName}:`, error.message);
+    }
+    rl.prompt();
   });
 };
 
@@ -64,10 +59,12 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       } else {
         console.log(`${parts[1]}: not found`);
       }
+      rl.prompt();
       break;
     case "echo":
       const command = parts.slice(1).join(" ");
       console.log(`${command}`);
+      rl.prompt();
       break;
     case "exit":
       rl.close();
@@ -82,7 +79,6 @@ rl.on("line", (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
   processShellCommand(parts[0], parts);
-  rl.prompt();
 });
 
 rl.on("close", () => {
