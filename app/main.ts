@@ -10,6 +10,7 @@ const rl = createInterface({
 });
 
 rl.setPrompt("$ ");
+rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit"];
 
@@ -34,6 +35,7 @@ const executablePath = (commandName: string, parts: string[]) => {
 
   if (!executablePath) {
     console.log(`${commandName}: command not found`);
+    rl.prompt();  
     return;
   }
 
@@ -41,6 +43,10 @@ const executablePath = (commandName: string, parts: string[]) => {
 
   const child = spawn(executablePath, args, {
     stdio: "inherit",
+  });
+
+  child.on("exit", () => {
+    rl.prompt(); 
   });
 
   child.on("error", (err) => {
