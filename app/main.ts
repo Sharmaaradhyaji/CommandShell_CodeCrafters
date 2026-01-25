@@ -5,7 +5,17 @@ const rl = createInterface({
   output: process.stdout,
 });
 
-rl.question("$ ", (command) => {
-  console.log(`${command}: not found`);
-  rl.close();
+rl.setPrompt("$ ");
+rl.prompt();
+
+rl.on("line", (line) => {
+  const command = line.trim();  
+  if(command) {
+    console.log(`${command}: command not found`);
+  }
+  rl.prompt();
 })
+
+rl.on("close", () => {
+  process.exit(0);
+});
