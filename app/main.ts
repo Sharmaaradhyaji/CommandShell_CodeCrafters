@@ -64,10 +64,12 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       } else {
         console.log(`${parts[1]}: not found`);
       }
+      rl.prompt();
       break;
     case "echo":
       const command = parts.slice(1).join(" ");
       console.log(`${command}`);
+      rl.prompt();
       break;
     case "exit":
       rl.close();
@@ -82,7 +84,6 @@ rl.on("line", (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
   processShellCommand(parts[0], parts);
-  rl.prompt();
 });
 
 rl.on("close", () => {
