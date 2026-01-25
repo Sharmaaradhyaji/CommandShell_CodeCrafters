@@ -34,7 +34,6 @@ const executablePath = (commandName: string, parts: string[]) => {
 
   if (!executablePath) {
     console.log(`${commandName}: command not found`);
-    rl.prompt();  
     return;
   }
 
@@ -45,7 +44,7 @@ const executablePath = (commandName: string, parts: string[]) => {
   });
 
   child.on("exit", () => {
-    rl.prompt(); 
+    // rl.prompt() is called by the main line handler
   });
 
   child.on("error", (err) => {
