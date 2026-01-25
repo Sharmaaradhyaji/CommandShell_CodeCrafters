@@ -77,6 +77,11 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       break;
     case "cd":
       const targetDir = parts[1] || process.env.HOME || "/";
+      if (targetDir==="~") {
+        process.chdir(process.env.HOME || "/");
+        rl.prompt();
+        break;
+      }
       try {
         process.chdir(targetDir);
       } catch (err) {
