@@ -82,7 +82,6 @@ rl.on("line", (line) => {
   const command = line.trim();
   const parts = command.split(/\s+/);
   processShellCommand(parts[0], parts);
-  rl.prompt();
 });
 
 rl.on("close", () => {
