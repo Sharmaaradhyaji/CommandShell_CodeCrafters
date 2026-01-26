@@ -69,6 +69,11 @@ const processTargetDirectory = (targetDir: string) => {
   }
 };
 
+const processEchoCommand = (text: string) => {
+  const processedText = text.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+  console.log(processedText);
+}
+
 const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "type":
@@ -82,8 +87,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       rl.prompt();
       break;
     case "echo":
-      const command = parts.slice(1).join(" ");
-      console.log(`${command}`);
+      processEchoCommand(parts.slice(1).join(" "));
       rl.prompt();
       break;
     case "pwd":
