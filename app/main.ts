@@ -14,6 +14,43 @@ rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit", "pwd"];
 
+const parseCommandArguments = (input: string): string[] => {
+  const result: string[] = [];
+  let current = "";
+  let inSingle = false;
+  let inDouble = false;
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+
+    if (char === "'" && !inDouble) {
+      inSingle = !inSingle;
+      continue;
+    }
+
+    if (char === '"' && !inSingle) {
+      inDouble = !inDouble;
+      continue;
+    }
+
+    if (char === " " && !inSingle && !inDouble) {
+      if (current.length > 0) {
+        result.push(current);
+        current = "";
+      }
+      continue;
+    }
+
+    current += char;
+  }
+
+  if (current.length > 0) {
+    result.push(current);
+  }
+
+  return result;
+};
+
 const findExecutablePath = (command: string): string | null => {
   const pathVar = process.env.PATH || "";
   const paths = pathVar.split(path.delimiter).filter(Boolean);
@@ -120,7 +157,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
 
 rl.on("line", (line) => {
   const command = line.trim();
-  const parts = command.split(/\s+/);
+  const parts = parseCommandArguments(command);
   processShellCommand(parts[0], parts);
 });
 
