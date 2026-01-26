@@ -69,8 +69,19 @@ const processTargetDirectory = (targetDir: string) => {
   }
 };
 
+const removeQuotes = (text: string): string => {
+  if (
+    (text.startsWith('"') && text.endsWith('"')) ||
+    (text.startsWith("'") && text.endsWith("'"))
+  ) {
+    return text.slice(1, -1);
+  }
+
+  return text;
+};
+
 const processEchoCommand = (text: string) => {
-  const processedText = text.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+  const processedText = removeQuotes(text).replace(/\\n/g, '\n').replace(/\\t/g, '\t');
   console.log(processedText);
 }
 
