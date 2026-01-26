@@ -35,14 +35,15 @@ const executablePath = (commandName: string, parts: string[]) => {
 
   if (!executablePath) {
     console.log(`${commandName}: command not found`);
-    rl.prompt();  
+    rl.prompt();
     return;
   }
 
   const args = parts.slice(1);
 
   const child = spawn(executablePath, args, {
-    stdio: "inherit", argv0: commandName
+    stdio: "inherit",
+    argv0: commandName,
   });
 
   child.on("exit", (code) => {
@@ -52,6 +53,20 @@ const executablePath = (commandName: string, parts: string[]) => {
   child.on("error", (err) => {
     rl.prompt();
   });
+};
+
+const processTargetDirectory = (targetDir: string) => {
+  const directory = targetDir || process.env.HOME || "/";
+  if (directory === "~") {
+    process.chdir(process.env.HOME || "/");
+    rl.prompt();
+    return;
+  }
+  try {
+    process.chdir(targetDir);
+  } catch (err) {
+    console.log(`${targetDir}: No such file or directory`);
+  }
 };
 
 const processShellCommand = (commandName: string, parts: string[]) => {
@@ -71,22 +86,12 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       console.log(`${command}`);
       rl.prompt();
       break;
-    case "pwd": 
+    case "pwd":
       console.log(process.cwd());
       rl.prompt();
       break;
     case "cd":
-      const targetDir = parts[1] || process.env.HOME || "/";
-      if (targetDir==="~") {
-        process.chdir(process.env.HOME || "/");
-        rl.prompt();
-        break;
-      }
-      try {
-        process.chdir(targetDir);
-      } catch (err) {
-        console.log(`${targetDir}: No such file or directory`);
-      }
+      processTargetDirectory(parts[1]);
       rl.prompt();
       break;
     case "exit":
