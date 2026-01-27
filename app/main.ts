@@ -24,29 +24,31 @@ const parseCommandArguments = (input: string): string[] => {
     const commandChar = input[i];
 
     if (commandChar === "\\" && i + 1 < input.length) {
-      const next = input[i + 1];
+  const next = input[i + 1];
 
-      if (inSingle) {
-        current += "\\";
-        continue;
-      }
-      if (inDouble) {
-        if (next === '"' || next === "'" || next === "\\") {
-          current += next;
-          i++;
-          continue;
-        }
-      }
+  if (inSingle) {
+    current += "\\";
+    continue;
+  }
 
-      if (next === " " || next === "\\" || next === "'" || next === '"') {
-        current += next;
-        i++;
-        continue;
-      }
-
-      current += "\\";
+  if (inDouble) {
+    if (next === '"' || next === "'" || next === "\\") {
+      current += next;
+      i++;
       continue;
     }
+  }
+
+  if (next === " " || next === "\\" || next === "'" || next === '"') {
+    current += next;
+    i++;
+    continue;
+  }
+
+  current += "\\";
+  continue;
+}
+
 
     if (commandChar === "'" && !inDouble) {
       inSingle = !inSingle;
