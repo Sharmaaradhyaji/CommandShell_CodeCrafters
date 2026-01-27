@@ -21,19 +21,19 @@ const parseCommandArguments = (input: string): string[] => {
   let inDouble = false;
 
   for (let i = 0; i < input.length; i++) {
-    const char = input[i];
+    const commandChar = input[i];
 
-    if (char === "'" && !inDouble) {
+    if (commandChar === "'" && !inDouble) {
       inSingle = !inSingle;
       continue;
     }
 
-    if (char === '"' && !inSingle) {
+    if (commandChar === '"' && !inSingle) {
       inDouble = !inDouble;
       continue;
     }
 
-    if (char === " " && !inSingle && !inDouble) {
+    if (commandChar === " " && !inSingle && !inDouble) {
       if (current.length > 0) {
         result.push(current);
         current = "";
@@ -41,7 +41,7 @@ const parseCommandArguments = (input: string): string[] => {
       continue;
     }
 
-    current += char;
+    current += commandChar;
   }
 
   if (current.length > 0) {
@@ -118,7 +118,7 @@ const removeQuotes = (text: string): string => {
 };
 
 const processEchoCommand = (text: string) => {
-  const processedText = removeQuotes(text).replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+  const processedText = removeQuotes(text).replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\/g, ' ');
   console.log(processedText);
 }
 
