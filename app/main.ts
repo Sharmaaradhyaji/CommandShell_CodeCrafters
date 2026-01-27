@@ -30,9 +30,18 @@ const parseCommandArguments = (input: string): string[] => {
         current += "\\";
         continue;
       }
+      if (inDouble) {
+        current += next;
+        i++;
+        continue;
+      }
+      if (next === " " || next === "\\" || next === "'" || next === '"') {
+        current += next;
+        i++;
+        continue;
+      }
 
-      current += next;
-      i++;
+      current += "\\";
       continue;
     }
 
