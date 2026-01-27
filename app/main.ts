@@ -31,19 +31,8 @@ const parseCommandArguments = (input: string): string[] => {
         continue;
       }
 
-      if (next === " " || next === "\\" || next === "'" || next === '"') {
-        current += next;
-        i++;
-        continue;
-      }
-
-      if (next === "n") {
-        current += "n"; 
-        i++;
-        continue;
-      }
-
-      current += "\\";
+      current += next;
+      i++;
       continue;
     }
 
@@ -145,7 +134,7 @@ const processCatCommand = (parts: string[]) => {
       console.log(`cat: ${file}: No such file or directory`);
     }
   }
-}
+};
 
 const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
@@ -171,7 +160,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       processTargetDirectory(parts[1]);
       rl.prompt();
       break;
-    case "cat": 
+    case "cat":
       processCatCommand(parts);
       rl.prompt();
       break;
