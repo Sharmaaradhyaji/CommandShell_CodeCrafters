@@ -23,6 +23,30 @@ const parseCommandArguments = (input: string): string[] => {
   for (let i = 0; i < input.length; i++) {
     const commandChar = input[i];
 
+    if (commandChar === "\\" && i + 1 < input.length) {
+      const next = input[i + 1];
+
+      if (inSingle) {
+        current += "\\";
+        continue;
+      }
+
+      if (next === " " || next === "\\" || next === "'" || next === '"') {
+        current += next;
+        i++;
+        continue;
+      }
+
+      if (next === "n") {
+        current += "n"; 
+        i++;
+        continue;
+      }
+
+      current += "\\";
+      continue;
+    }
+
     if (commandChar === "'" && !inDouble) {
       inSingle = !inSingle;
       continue;
@@ -117,11 +141,6 @@ const removeQuotes = (text: string): string => {
   return text;
 };
 
-const processEchoCommand = (text: string) => {
-  const processedText = removeQuotes(text).replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\/g, ' ');
-  console.log(processedText);
-}
-
 const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "type":
@@ -135,7 +154,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       rl.prompt();
       break;
     case "echo":
-      processEchoCommand(parts.slice(1).join(" "));
+      console.log(parts.slice(1).join(" "));
       rl.prompt();
       break;
     case "pwd":
