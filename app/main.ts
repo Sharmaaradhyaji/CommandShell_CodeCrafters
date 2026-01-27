@@ -33,9 +33,14 @@ const parseCommandArguments = (input: string): string[] => {
         continue;
       }
 
-      if (inDouble && (next === '"' || next === "'" || next === "\\")) {
-        current += next;
-        i += 2;
+      if (inDouble) {
+        if (next === '"' || next === "\\" || next === "$") {
+          current += next;
+          i += 2;
+          continue;
+        }
+        current += "\\";
+        i++;
         continue;
       }
 
@@ -83,7 +88,6 @@ const parseCommandArguments = (input: string): string[] => {
 
   return result;
 };
-
 
 const findExecutablePath = (command: string): string | null => {
   const pathVar = process.env.PATH || "";
