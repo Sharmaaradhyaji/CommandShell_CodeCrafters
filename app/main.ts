@@ -130,16 +130,22 @@ const processTargetDirectory = (targetDir: string) => {
   }
 };
 
-const removeQuotes = (text: string): string => {
-  if (
-    (text.startsWith('"') && text.endsWith('"')) ||
-    (text.startsWith("'") && text.endsWith("'"))
-  ) {
-    return text.slice(1, -1);
+const processCatCommand = (parts: string[]) => {
+  const files = parts.slice(1);
+  if (files.length === 0) {
+    console.log("");
+    return;
   }
 
-  return text;
-};
+  for (const file of files) {
+    try {
+      const data = require("fs").readFileSync(file, "utf-8");
+      process.stdout.write(data);
+    } catch (err) {
+      console.log(`cat: ${file}: No such file or directory`);
+    }
+  }
+}
 
 const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
@@ -163,6 +169,10 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       break;
     case "cd":
       processTargetDirectory(parts[1]);
+      rl.prompt();
+      break;
+    case "cat": 
+      processCatCommand(parts);
       rl.prompt();
       break;
     case "exit":
