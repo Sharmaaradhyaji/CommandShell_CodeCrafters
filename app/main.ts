@@ -28,13 +28,14 @@ const parseCommandArguments = (input: string): string[] => {
 
       if (inSingle) {
         current += "\\";
+        i++
         continue;
       }
 
       if (inDouble) {
         if (next === '"' || next === "'" || next === "\\") {
           current += next;
-          i++;
+          i += 2;
           continue;
         }
       }
@@ -42,7 +43,7 @@ const parseCommandArguments = (input: string): string[] => {
       if (!inSingle && !inDouble) {
         if (next === " " || next === "\\" || next === "'" || next === '"') {
           current += next;
-          i++;
+          i += 2;
           continue;
         }
       }
