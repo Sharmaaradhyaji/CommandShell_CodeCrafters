@@ -17,31 +17,30 @@ const shellBuiltins = ["type", "echo", "exit", "pwd"];
 const parseCommandArguments = (input: string): string[] => {
   const result: string[] = [];
   let current = "";
+  let i = 0;
   let inSingle = false;
   let inDouble = false;
 
-  for (let i = 0; i < input.length; i++) {
-    const commandChar = input[i];
+  while (i < input.length) {
+    const char = input[i];
 
-    if (commandChar === "\\" && i + 1 < input.length) {
+    if (char === "\\" && i + 1 < input.length) {
       const next = input[i + 1];
 
       if (inSingle) {
         current += "\\";
-        i++
+        i++;
         continue;
       }
 
-      if (inDouble) {
-        if (next === '"' || next === "'" || next === "\\") {
-          current += next;
-          i += 2;
-          continue;
-        }
+      if (inDouble && (next === '"' || next === "'" || next === "\\")) {
+        current += next;
+        i += 2;
+        continue;
       }
 
       if (!inSingle && !inDouble) {
-        if (next === " " || next === "\\" || next === "'" || next === '"') {
+        if (next === " " || next === "'" || next === '"' || next === "\\") {
           current += next;
           i += 2;
           continue;
@@ -49,28 +48,33 @@ const parseCommandArguments = (input: string): string[] => {
       }
 
       current += "\\";
+      i++;
       continue;
     }
 
-    if (commandChar === "'" && !inDouble) {
+    if (char === "'" && !inDouble) {
       inSingle = !inSingle;
+      i++;
       continue;
     }
 
-    if (commandChar === '"' && !inSingle) {
+    if (char === '"' && !inSingle) {
       inDouble = !inDouble;
+      i++;
       continue;
     }
 
-    if (commandChar === " " && !inSingle && !inDouble) {
+    if (char === " " && !inSingle && !inDouble) {
       if (current.length > 0) {
         result.push(current);
         current = "";
       }
+      i++;
       continue;
     }
 
-    current += commandChar;
+    current += char;
+    i++;
   }
 
   if (current.length > 0) {
@@ -79,6 +83,7 @@ const parseCommandArguments = (input: string): string[] => {
 
   return result;
 };
+
 
 const findExecutablePath = (command: string): string | null => {
   const pathVar = process.env.PATH || "";
