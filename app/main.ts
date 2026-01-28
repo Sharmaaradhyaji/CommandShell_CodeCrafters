@@ -13,6 +13,7 @@ rl.setPrompt("$ ");
 rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
+let commandHistory: string[] = [];
 
 const parseCommandArguments = (input: string): string[] => {
   const result: string[] = [];
@@ -136,6 +137,12 @@ const processTargetDirectory = (targetDir: string) => {
   }
 };
 
+const getHistory = () => {
+  commandHistory.forEach((cmd, index) => {
+    console.log(`${index + 1}  ${cmd}`);
+  });
+};
+
 const processCatCommand = (parts: string[]) => {
   const files = parts.slice(1);
   if (files.length === 0) {
@@ -184,6 +191,10 @@ const processShellCommand = (commandName: string, parts: string[]) => {
     case "exit":
       rl.close();
       break;
+    case "history":
+      getHistory();
+      rl.prompt();
+      break;
     default:
       executablePath(commandName, parts);
       break;
@@ -193,6 +204,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
 rl.on("line", (line) => {
   const command = line.trim();
   const parts = parseCommandArguments(command);
+  commandHistory.push(command);
   processShellCommand(parts[0], parts);
 });
 
