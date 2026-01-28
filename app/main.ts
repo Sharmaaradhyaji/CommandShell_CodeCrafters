@@ -139,9 +139,12 @@ const processTargetDirectory = (targetDir: string) => {
 
 const getHistory = (parts: string[]) => {
   const count = parseInt(parts[1]) || 10;
-  const history = commandHistory.slice(-count);
-  history.forEach((cmd, index) => {
-    console.log(`${history.length - index}  ${cmd}`);
+
+  const startIndex = Math.max(commandHistory.length - count, 0);
+  const historySlice = commandHistory.slice(startIndex);
+
+  historySlice.forEach((cmd, index) => {
+    console.log(`${startIndex + index + 1}  ${cmd}`);
   });
 };
 
