@@ -170,13 +170,13 @@ const keyPressed = () => {
     historyPointer = commandHistory.length;
     process.stdin.on("keypress", (str, key) => {
     if (key.name === "up") {
-      if (historyPointer < commandHistory.length - 1) {
+      if (historyPointer > 0) {
         historyPointer--;
         rl.write(null, { ctrl: true, name: "u" });
         rl.write(commandHistory[commandHistory.length - 1 - historyPointer]);
       }
     } else if (key.name === "down") {
-      if (historyPointer > 0) {
+      if (historyPointer < commandHistory.length - 1) {
         historyPointer++;
         rl.write(null, { ctrl: true, name: "u" });
         rl.write(commandHistory[commandHistory.length - 1 - historyPointer]);
