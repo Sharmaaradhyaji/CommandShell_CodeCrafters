@@ -9,7 +9,7 @@ const rl = createInterface({
   input: process.stdin,
   output: process.stdout,
   completer: (line: string) => {
-    handleCompletion(line);
+    return handleCompletion(line);
   },
 });
 
@@ -219,7 +219,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "type":
       if (shellBuiltins.includes(parts[1])) {
-        console.log(`${parts[1]} is a shell builtin`);
+        console.log(`${parts[1]}is a shell builtin`);
       } else if (findExecutablePath(parts[1])) {
         console.log(`${parts[1]} is ${findExecutablePath(parts[1])}`);
       } else {
