@@ -3,11 +3,15 @@ import path from "node:path";
 import { accessSync } from "node:fs";
 import { constants } from "node:fs/promises";
 import { spawn } from "node:child_process";
+import readline from "readline";
 
 const rl = createInterface({
   input: process.stdin,
   output: process.stdout,
 });
+
+readline.emitKeypressEvents(process.stdin);
+process.stdin.setRawMode(true);
 
 rl.setPrompt("$ ");
 rl.prompt();
@@ -166,27 +170,42 @@ const processCatCommand = (parts: string[]) => {
   }
 };
 
-const keyPressed = () => {
-    historyPointer = commandHistory.length;
-    process.stdin.on("keypress", (str, key) => {
+let historyIndex = -1;
+
+const setupHistoryNavigation = () => {
+  process.stdin.on("keypress", (_, key) => {
+    if (!key) return;
+
     if (key.name === "up") {
-      if (historyPointer > 0) {
-        historyPointer--;
-        rl.write(null, { ctrl: true, name: "u" });
-        rl.write(commandHistory[commandHistory.length - 1 - historyPointer]);
+      if (commandHistory.length === 0) return;
+
+      if (historyIndex === -1) {
+        historyIndex = commandHistory.length - 1;
+      } else if (historyIndex > 0) {
+        historyIndex--;
       }
-    } else if (key.name === "down") {
-      if (historyPointer < commandHistory.length - 1) {
-        historyPointer++;
+
+      rl.write(null, { ctrl: true, name: "u" });
+      rl.write(commandHistory[historyIndex]);
+    }
+
+    if (key.name === "down") {
+      if (historyIndex === -1) return;
+
+      historyIndex++;
+
+      if (historyIndex >= commandHistory.length) {
+        historyIndex = -1;
         rl.write(null, { ctrl: true, name: "u" });
-        rl.write(commandHistory[commandHistory.length - 1 - historyPointer]);
-      } else if (historyPointer === 0) {
-        historyPointer--;
-        rl.write(null, { ctrl: true, name: "u" });
+        return;
       }
+
+      rl.write(null, { ctrl: true, name: "u" });
+      rl.write(commandHistory[historyIndex]);
     }
   });
 };
+setupHistoryNavigation();
 
 const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
@@ -233,8 +252,8 @@ rl.on("line", (line) => {
   const command = line.trim();
   const parts = parseCommandArguments(command);
   commandHistory.push(command);
+  historyIndex = -1; 
   processShellCommand(parts[0], parts);
-  keyPressed()
 });
 
 rl.on("close", () => {
