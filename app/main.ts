@@ -137,8 +137,10 @@ const processTargetDirectory = (targetDir: string) => {
   }
 };
 
-const getHistory = () => {
-  commandHistory.forEach((cmd, index) => {
+const getHistory = (parts: string[]) => {
+  const count = parseInt(parts[1], 10) || 10;
+  const history = commandHistory.slice(-count);
+  history.forEach((cmd, index) => {
     console.log(`${index + 1}  ${cmd}`);
   });
 };
@@ -192,7 +194,7 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       rl.close();
       break;
     case "history":
-      getHistory();
+      getHistory(parts);
       rl.prompt();
       break;
     default:
