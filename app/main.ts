@@ -21,7 +21,7 @@ process.stdin.setRawMode(true);
 rl.setPrompt("$ ");
 rl.prompt();
 
-const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
+const shellBuiltins = ["type", "echo ", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
 
 const parseCommandArguments = (input: string): string[] => {
