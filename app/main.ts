@@ -206,8 +206,8 @@ const processShellCommand = (commandName: string, parts: string[]) => {
 rl.on("line", (line) => {
   const command = line.trim();
   const parts = parseCommandArguments(command);
-  commandHistory.push(command);
   processShellCommand(parts[0], parts);
+  commandHistory.push(command);
 });
 
 rl.on("close", () => {
