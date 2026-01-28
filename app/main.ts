@@ -14,6 +14,7 @@ rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
+let historyPointer = -1;
 
 const parseCommandArguments = (input: string): string[] => {
   const result: string[] = [];
@@ -165,6 +166,27 @@ const processCatCommand = (parts: string[]) => {
   }
 };
 
+const keyPressed = () => {
+    process.stdin.on("keypress", (str, key) => {
+    if (key.name === "up") {
+      if (historyPointer < commandHistory.length - 1) {
+        historyPointer++;
+        rl.write(null, { ctrl: true, name: "u" });
+        rl.write(commandHistory[commandHistory.length - 1 - historyPointer]);
+      }
+    } else if (key.name === "down") {
+      if (historyPointer > 0) {
+        historyPointer--;
+        rl.write(null, { ctrl: true, name: "u" });
+        rl.write(commandHistory[commandHistory.length - 1 - historyPointer]);
+      } else if (historyPointer === 0) {
+        historyPointer--;
+        rl.write(null, { ctrl: true, name: "u" });
+      }
+    }
+  });
+};
+
 const processShellCommand = (commandName: string, parts: string[]) => {
   switch (commandName) {
     case "type":
@@ -211,6 +233,7 @@ rl.on("line", (line) => {
   const parts = parseCommandArguments(command);
   commandHistory.push(command);
   processShellCommand(parts[0], parts);
+  keyPressed()
 });
 
 rl.on("close", () => {
