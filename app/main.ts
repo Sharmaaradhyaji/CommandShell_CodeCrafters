@@ -11,7 +11,7 @@ const rl = createInterface({
   completer: (line: string) => {
     const completions = shellBuiltins;
     const hits = completions.filter((c) => c.startsWith(line));
-    return [hits.length ? hits : completions, line];
+    return [hits.length ? hits : completions, line + " "];
   }
 });
 
@@ -21,7 +21,7 @@ process.stdin.setRawMode(true);
 rl.setPrompt("$ ");
 rl.prompt();
 
-const shellBuiltins = ["type", "echo ", "exit", "pwd", "history", "cd"];
+const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
 
 const parseCommandArguments = (input: string): string[] => {
