@@ -9,10 +9,8 @@ const rl = createInterface({
   input: process.stdin,
   output: process.stdout,
   completer: (line: string) => {
-    const completions = shellBuiltins;
-    const hits = completions.filter((c) => c.startsWith(line));
-    return [hits.length ? hits : completions, line] + " ";
-  }
+    handleCompletion(line);
+  },
 });
 
 readline.emitKeypressEvents(process.stdin);
@@ -23,6 +21,15 @@ rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
+
+const handleCompletion = (line: string) => {
+  const completions = shellBuiltins;
+  const hits = completions.filter((c) => c.startsWith(line));
+  if (hits.length === 1) {
+    return [[hits[0] + " "], line];
+  }
+  return [hits.length ? hits : completions, line];
+};
 
 const parseCommandArguments = (input: string): string[] => {
   const result: string[] = [];
@@ -44,7 +51,7 @@ const parseCommandArguments = (input: string): string[] => {
       }
 
       if (inDouble) {
-        if (next === '"' || next === '\\' || next === '$') {
+        if (next === '"' || next === "\\" || next === "$") {
           current += next;
           i += 2;
           continue;
@@ -256,7 +263,7 @@ rl.on("line", (line) => {
   const command = line.trim();
   const parts = parseCommandArguments(command);
   commandHistory.push(command);
-  historyIndex = -1; 
+  historyIndex = -1;
   processShellCommand(parts[0], parts);
 });
 
