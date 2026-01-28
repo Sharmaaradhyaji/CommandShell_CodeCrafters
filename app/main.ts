@@ -12,7 +12,7 @@ const rl = createInterface({
 rl.setPrompt("$ ");
 rl.prompt();
 
-const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd", "cat"];
+const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 
 const parseCommandArguments = (input: string): string[] => {
   const result: string[] = [];
