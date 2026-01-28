@@ -11,7 +11,7 @@ const rl = createInterface({
   completer: (line: string) => {
     const completions = shellBuiltins;
     const hits = completions.filter((c) => c.startsWith(line));
-    return [hits.length ? hits : completions, line + " "];
+    return [hits.length ? hits : completions, line] + " ";
   }
 });
 
