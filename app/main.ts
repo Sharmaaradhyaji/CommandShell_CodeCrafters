@@ -8,6 +8,11 @@ import readline from "readline";
 const rl = createInterface({
   input: process.stdin,
   output: process.stdout,
+  completer: (line: string) => {
+    const completions = shellBuiltins;
+    const hits = completions.filter((c) => c.startsWith(line));
+    return [hits.length ? hits : completions, line];
+  }
 });
 
 readline.emitKeypressEvents(process.stdin);
@@ -18,7 +23,6 @@ rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
-let historyPointer = -1;
 
 const parseCommandArguments = (input: string): string[] => {
   const result: string[] = [];
