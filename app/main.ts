@@ -70,11 +70,10 @@ const handleCompletion = (line: string): [string[], string] => {
   const prefix = line.slice(0, line.length - lastWord.length);
 
   if (hits.length === 1) {
-    // ✅ THIS IS THE KEY FIX
-    return [[prefix + hits[0] + " "], line];
+    return [[prefix + hits[0] + " "], lastWord];
   }
 
-  return [hits.map(h => prefix + h), line];
+  return [hits.map(h => prefix + h), lastWord];
 };
 
 const parseCommandArguments = (input: string): string[] => {
