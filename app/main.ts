@@ -23,27 +23,41 @@ rl.prompt();
 const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
 
-const fileSystemCompletions = (): string[] => {
-  try {
-    const files = findExecutablePath(".")
-      ? require("fs").readdirSync(process.cwd())
-      : [];
-    return files;
-  } catch (err) {
-    return [];
-  }
-}
+const handleCompletion = (line: string): [string[], string] => {
+  const trimmed = line.trim();
 
-const handleCompletion = (line: string) => {
-  const completions = shellBuiltins || fileSystemCompletions();
-  const hits = completions.filter((c) => c.startsWith(line));
+  const words = trimmed.split(/\s+/);
+  const lastWord = words[words.length - 1];
+
+  let completions: string[] = [];
+
+  if (words.length === 1) {
+    completions = shellBuiltins;
+  } 
+  else {
+    try {
+      completions = require("fs").readdirSync(process.cwd());
+    } catch {
+      completions = [];
+    }
+  }
+  const hits = completions.filter((c) =>
+    c.startsWith(lastWord)
+  );
+
   if (hits.length === 0) {
     process.stdout.write("\x07");
+    return [[], line];
   }
   if (hits.length === 1) {
-    return [[hits[0] + " "], line];
+    const completed =
+      line.slice(0, line.length - lastWord.length) +
+      hits[0] +
+      " ";
+    return [[completed], line];
   }
-  return [hits.length ? hits : completions, line];
+
+  return [hits, line];
 };
 
 const parseCommandArguments = (input: string): string[] => {
