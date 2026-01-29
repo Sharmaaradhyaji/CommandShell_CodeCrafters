@@ -62,7 +62,7 @@ const handleCompletion = (line: string): [string[], string] => {
   const hits = completions.filter((c) => c.startsWith(lastWord));
 
   if (hits.length === 0) {
-    process.stdout.write("\x07");
+    process.stdout.write("\x07 ");
     return [[], line];
   }
   if (hits.length === 1) {
