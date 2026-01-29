@@ -4,7 +4,6 @@ import { accessSync } from "node:fs";
 import { constants } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import readline from "readline";
-import { file } from "bun";
 
 const rl = createInterface({
   input: process.stdin,
@@ -65,11 +64,15 @@ const handleCompletion = (line: string): [string[], string] => {
     process.stdout.write("\x07");
     return [[], line];
   }
+  const prefix = line.slice(0, line.length - lastWord.length);
+
   if (hits.length === 1) {
-    return [[hits[0] + " "], lastWord];
+    const completed = prefix + hits[0] + " ";
+    return [[completed], line];
   }
 
-  return [hits, line];
+  const fullCompletions = hits.map(hit => prefix + hit);
+  return [fullCompletions, line];
 };
 
 const parseCommandArguments = (input: string): string[] => {
