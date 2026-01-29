@@ -25,7 +25,9 @@ let commandHistory: string[] = [];
 
 const fileSystemCompletions = (): string[] => {
   try {
-    const files = require("fs").readdirSync(process.cwd());
+    const files = findExecutablePath(".")
+      ? require("fs").readdirSync(process.cwd())
+      : [];
     return files;
   } catch (err) {
     return [];
