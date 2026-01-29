@@ -32,9 +32,26 @@ const handleCompletion = (line: string): [string[], string] => {
 
   try {
     if (words.length === 1) {
-      const files = require("fs").readdirSync(process.cwd());
+      const pathDirs = (process.env.PATH || "").split(path.delimiter);
 
-      completions = [...shellBuiltins, ...files];
+      const executables = pathDirs.flatMap((dir) => {
+        try {
+          return require("fs")
+            .readdirSync(dir)
+            .filter((f: string) => {
+              try {
+                accessSync(path.join(dir, f), constants.X_OK);
+                return true;
+              } catch {
+                return false;
+              }
+            });
+        } catch {
+          return [];
+        }
+      });
+
+      completions = [...shellBuiltins, ...executables];
     } else {
       completions = require("fs").readdirSync(process.cwd());
     }
