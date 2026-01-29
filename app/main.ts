@@ -4,6 +4,7 @@ import { accessSync } from "node:fs";
 import { constants } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import readline from "readline";
+import { file } from "bun";
 
 const rl = createInterface({
   input: process.stdin,
@@ -22,8 +23,17 @@ rl.prompt();
 const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
 
+const fileSystemCompletions = (): string[] => {
+  try {
+    const files = require("fs").readdirSync(process.cwd());
+    return files;
+  } catch (err) {
+    return [];
+  }
+}
+
 const handleCompletion = (line: string) => {
-  const completions = shellBuiltins;
+  const completions = shellBuiltins || fileSystemCompletions();
   const hits = completions.filter((c) => c.startsWith(line));
   if (hits.length === 0) {
     process.stdout.write("\x07");
