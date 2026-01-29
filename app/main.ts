@@ -8,11 +8,9 @@ import readline from "readline";
 const rl = createInterface({
   input: process.stdin,
   output: process.stdout,
-  completer: (line: string, callback: (err: any, result: [string[], string]) => void) => {
-    const [completions, partial] = handleCompletion(line);
-    
-    callback(null, [completions, partial]);
-  },
+  completer: (line: string) => {
+    return handleCompletion(line);
+  }
 });
 
 readline.emitKeypressEvents(process.stdin);
