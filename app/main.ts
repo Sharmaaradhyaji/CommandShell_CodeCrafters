@@ -25,25 +25,24 @@ let commandHistory: string[] = [];
 
 const handleCompletion = (line: string): [string[], string] => {
   const trimmed = line.trim();
-
   const words = trimmed.split(/\s+/);
   const lastWord = words[words.length - 1];
 
   let completions: string[] = [];
 
-  if (words.length === 1) {
-    completions = shellBuiltins;
-  } 
-  else {
-    try {
+  try {
+    if (words.length === 1) {
+      const files = require("fs").readdirSync(process.cwd());
+
+      completions = [...shellBuiltins, ...files];
+    } else {
       completions = require("fs").readdirSync(process.cwd());
-    } catch {
-      completions = [];
     }
+  } catch {
+    completions = [];
   }
-  const hits = completions.filter((c) =>
-    c.startsWith(lastWord)
-  );
+
+  const hits = completions.filter((c) => c.startsWith(lastWord));
 
   if (hits.length === 0) {
     process.stdout.write("\x07");
@@ -51,9 +50,7 @@ const handleCompletion = (line: string): [string[], string] => {
   }
   if (hits.length === 1) {
     const completed =
-      line.slice(0, line.length - lastWord.length) +
-      hits[0] +
-      " ";
+      line.slice(0, line.length - lastWord.length) + hits[0] + " ";
     return [[completed], line];
   }
 
