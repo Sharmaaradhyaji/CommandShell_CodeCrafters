@@ -66,7 +66,7 @@ const handleCompletion = (line: string): [string[], string] => {
     return [[line + " "], line];
   }
   if (hits.length === 1) {
-    return [[hits[0] + " "], line];
+    return [[hits[0] + " "], lastWord];
   }
 
   return [hits, line];
