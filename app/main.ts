@@ -11,7 +11,9 @@ const rl = createInterface({
   completer: (line: string, callback: (err: any, result: [string[], string]) => void) => {
     const [completions, partial] = handleCompletion(line);
     
+    // If single completion, add space after it's completed
     if (completions.length === 1 && completions[0] !== line) {
+      // Use setImmediate to add space after completion is applied
       setImmediate(() => {
         rl.write(" ");
       });
@@ -68,18 +70,24 @@ const handleCompletion = (line: string): [string[], string] => {
 
   const hits = completions.filter((c) => c.startsWith(lastWord));
 
+  // No matches - ring bell and don't modify input
   if (hits.length === 0) {
     process.stdout.write("\x07");
     return [[], line];
   }
 
+  // Calculate the prefix (everything before the last word)
   const prefix = line.slice(0, line.length - lastWord.length);
 
+  // Single match - complete it with a trailing space
   if (hits.length === 1) {
     const completed = prefix + hits[0];
+    // Return the completion without space in the array,
+    // but we'll add the space programmatically after
     return [[completed], line];
   }
 
+  // Multiple matches - return all possible completions with prefix
   const fullCompletions = hits.map(hit => prefix + hit);
   return [fullCompletions, line];
 };
