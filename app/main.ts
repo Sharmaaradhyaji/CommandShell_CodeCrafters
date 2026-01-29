@@ -8,8 +8,16 @@ import readline from "readline";
 const rl = createInterface({
   input: process.stdin,
   output: process.stdout,
-  completer: (line: string) => {
-    return handleCompletion(line);
+  completer: (line: string, callback: (err: any, result: [string[], string]) => void) => {
+    const [completions, partial] = handleCompletion(line);
+    
+    if (completions.length === 1 && completions[0] !== line) {
+      setImmediate(() => {
+        rl.write(" ");
+      });
+    }
+    
+    callback(null, [completions, partial]);
   },
 });
 
@@ -64,10 +72,11 @@ const handleCompletion = (line: string): [string[], string] => {
     process.stdout.write("\x07");
     return [[], line];
   }
+
   const prefix = line.slice(0, line.length - lastWord.length);
 
   if (hits.length === 1) {
-    const completed = prefix + hits[0] + " ";
+    const completed = prefix + hits[0];
     return [[completed], line];
   }
 
