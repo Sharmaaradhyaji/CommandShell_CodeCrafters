@@ -63,12 +63,10 @@ const handleCompletion = (line: string): [string[], string] => {
 
   if (hits.length === 0) {
     process.stdout.write("\x07");
-    return [[line + " "], line];
+    return [[], line];
   }
   if (hits.length === 1) {
-    const completed =
-      line.slice(0, line.length - lastWord.length) + hits[0] + " ";
-    return [[completed], line];
+    return [[hits[0] + " "], lastWord];
   }
 
   return [hits, line];
