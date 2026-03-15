@@ -74,7 +74,6 @@ const handleCompletion = (line: string): [string[], string] => {
   if (line === lastTabLine) {
     process.stdout.write("\r\n" + hits.join("  ") + "\r\n");
     rl.prompt();
-    rl.write(line);
     lastTabLine = "";
   } else {
     process.stdout.write("\x07");
@@ -317,6 +316,7 @@ rl.on("line", (line) => {
   const parts = parseCommandArguments(command);
   commandHistory.push(command);
   historyIndex = -1;
+  lastTabLine = "";
   processShellCommand(parts[0], parts);
 });
 
