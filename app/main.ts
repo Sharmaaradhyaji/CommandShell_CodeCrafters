@@ -9,6 +9,7 @@ import * as fs from "node:fs";
 const rl = createInterface({
   input: process.stdin,
   output: process.stdout,
+  terminal: true,
   completer: (line: string) => {
     return handleCompletion(line);
   }
@@ -287,6 +288,93 @@ const findExecutablePath = (command: string): string | null => {
   return null;
 };
 
+const splitByPipe = (line: string): string[] => {
+  const segments: string[] = [];
+  let current = "";
+  let inSingle = false;
+  let inDouble = false;
+  let i = 0;
+
+  while (i < line.length) {
+    const char = line[i];
+
+    if (char === "\\" && i + 1 < line.length && !inSingle) {
+      current += char + line[i + 1];
+      i += 2;
+      continue;
+    }
+
+    if (char === "'" && !inDouble) {
+      inSingle = !inSingle;
+    } else if (char === '"' && !inSingle) {
+      inDouble = !inDouble;
+    }
+
+    if (char === "|" && !inSingle && !inDouble) {
+      segments.push(current.trim());
+      current = "";
+    } else {
+      current += char;
+    }
+    i++;
+  }
+
+  if (current.length > 0) {
+    segments.push(current.trim());
+  }
+
+  return segments;
+};
+
+const executePipeline = (segments: string[]) => {
+  if (segments.length < 2) return;
+
+  const parsedCommands = segments.map(s => parseCommandArguments(s));
+  const [cmd1, cmd2] = parsedCommands;
+
+  const exec1 = findExecutablePath(cmd1.args[0]);
+  const exec2 = findExecutablePath(cmd2.args[0]);
+
+  if (!exec1) {
+    console.error(`${cmd1.args[0]}: command not found`);
+    rl.prompt();
+    return;
+  }
+  if (!exec2) {
+    console.error(`${cmd2.args[0]}: command not found`);
+    rl.prompt();
+    return;
+  }
+
+  const cp1 = spawn(exec1, cmd1.args.slice(1), {
+    stdio: ["inherit", "pipe", "inherit"]
+  });
+
+  const cp2 = spawn(exec2, cmd2.args.slice(1), {
+    stdio: ["pipe", "inherit", "inherit"]
+  });
+
+  if (cp1.stdout && cp2.stdin) {
+    cp1.stdout.pipe(cp2.stdin);
+  }
+
+  cp1.on("error", (err) => {
+    console.error(`Error spawning ${cmd1.args[0]}: ${err.message}`);
+  });
+
+  cp2.on("error", (err) => {
+    console.error(`Error spawning ${cmd2.args[0]}: ${err.message}`);
+  });
+
+  cp1.on("close", (code) => {
+    cp2.stdin?.end();
+  });
+
+  cp2.on("close", () => {
+    rl.prompt();
+  });
+};
+
 const executablePath = (commandName: string, args: string[], stdout: Redirection | null, stderr: Redirection | null) => {
   const executablePath = findExecutablePath(commandName);
 
@@ -541,14 +629,22 @@ rl.on("line", (line) => {
     rl.prompt();
     return;
   }
-  const { args, stdout, stderr } = parseCommandArguments(command);
+
   commandHistory.push(command);
   historyIndex = -1;
   lastTabLine = "";
-  if (args.length > 0) {
-    processShellCommand(args[0], args, stdout, stderr);
+
+  const segments = splitByPipe(command);
+
+  if (segments.length > 1) {
+    executePipeline(segments);
   } else {
-    rl.prompt();
+    const { args, stdout, stderr } = parseCommandArguments(command);
+    if (args.length > 0) {
+      processShellCommand(args[0], args, stdout, stderr);
+    } else {
+      rl.prompt();
+    }
   }
 });
 
