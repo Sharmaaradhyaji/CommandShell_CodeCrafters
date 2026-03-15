@@ -401,8 +401,6 @@ const executablePath = (commandName: string, args: string[], stdout: Redirection
   let stdoutFd: number | null = null;
   let stderrFd: number | null = null;
 
-  const fs = require("node:fs");
-
   if (stdout) {
     const dir = path.dirname(stdout.file);
     if (!fs.existsSync(dir)) {
@@ -503,7 +501,6 @@ const setupHistoryNavigation = () => {
 setupHistoryNavigation();
 
 const processShellCommand = (commandName: string, parts: string[], stdout: Redirection | null, stderr: Redirection | null) => {
-  const fs = require("node:fs");
 
   // Ensure redirection files are created/truncated if necessary
   const ensureRedirection = (redirection: Redirection | null) => {
