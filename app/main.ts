@@ -4,6 +4,7 @@ import { accessSync } from "node:fs";
 import { constants } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import readline from "readline";
+import * as fs from "node:fs";
 
 const rl = createInterface({
   input: process.stdin,
@@ -25,6 +26,43 @@ const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
 let lastHistoryIndexAppended = 0;
 let lastTabLine = "";
+
+const loadHistory = () => {
+  const histfile = process.env.HISTFILE;
+  if (histfile) {
+    try {
+      if (fs.existsSync(histfile)) {
+        const content = fs.readFileSync(histfile, "utf-8");
+        const lines = content.split("\n");
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed !== "") {
+            commandHistory.push(trimmed);
+          }
+        }
+        lastHistoryIndexAppended = commandHistory.length;
+      }
+    } catch (err) {
+      // silent
+    }
+  }
+};
+
+const saveHistoryToPath = (filePath: string) => {
+  try {
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const historyText = commandHistory.join("\n") + "\n";
+    fs.writeFileSync(filePath, historyText);
+    lastHistoryIndexAppended = commandHistory.length;
+  } catch (error) {
+    throw error;
+  }
+};
+
+loadHistory();
 
 const getLongestCommonPrefix = (strs: string[]): string => {
   if (strs.length === 0) return "";
@@ -405,6 +443,11 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
       rl.prompt();
       break;
     case "exit":
+      if (process.env.HISTFILE) {
+        try {
+          saveHistoryToPath(process.env.HISTFILE);
+        } catch (err) {}
+      }
       rl.close();
       break;
     case "history":
