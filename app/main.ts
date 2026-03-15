@@ -421,22 +421,19 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
         } catch (err) {
           writeError(`history: ${filePath}: No such file or directory`);
         }
-      }
-      if (parts[1] === "-w" && parts[2]) {
+      } else if (parts[1] === "-w" && parts[2]) {
         const filePath = parts[2];
         try {
           const dir = path.dirname(filePath);
           if (!fs.existsSync(dir)) {
             fs.mkdirSync(dir, { recursive: true });
           }
-          const historyText = commandHistory.join("\n");
-          console.log("\n");
+          const historyText = commandHistory.join("\n") + "\n";
           fs.writeFileSync(filePath, historyText);
         } catch (error) {
           writeError(`history: ${filePath}: No such file or directory`);
         }
-      }
-      else {
+      } else {
         const count = parseInt(parts[1]) || 10;
         const startIndex = Math.max(commandHistory.length - count, 0);
         const historySlice = commandHistory.slice(startIndex);
