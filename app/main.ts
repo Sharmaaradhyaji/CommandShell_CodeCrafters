@@ -333,19 +333,27 @@ const executePipeline = (segments: string[]) => {
   const exec2 = findExecutablePath(cmd2.args[0]);
 
   if (!exec1 || !exec2) {
-    if (!exec1) console.error(`${cmd1.args[0]}: command not found`);
-    if (!exec2) console.error(`${cmd2.args[0]}: command not found`);
+    if (!exec1) console.log(`${cmd1.args[0]}: command not found`);
+    if (!exec2) console.log(`${cmd2.args[0]}: command not found`);
     rl.prompt();
     return;
   }
 
-  const cp1 = spawn(exec1, cmd1.args.slice(1), { stdio: ["ignore", "pipe", "inherit"] });
-  const cp2 = spawn(exec2, cmd2.args.slice(1), { stdio: ["pipe", "inherit", "inherit"] });
+  const cp1 = spawn(exec1, cmd1.args.slice(1), { stdio: ["ignore", "pipe", "pipe"] });
+  const cp2 = spawn(exec2, cmd2.args.slice(1), { stdio: ["pipe", "pipe", "pipe"] });
 
   if (cp1.stdout && cp2.stdin) {
-    cp1.stdout.on("data", (data) => {
-      cp2.stdin?.write(data);
-    });
+    cp1.stdout.pipe(cp2.stdin);
+  }
+
+  if (cp2.stdout) {
+    cp2.stdout.pipe(process.stdout);
+  }
+  if (cp2.stderr) {
+    cp2.stderr.pipe(process.stderr);
+  }
+  if (cp1.stderr) {
+    cp1.stderr.pipe(process.stderr);
   }
 
   cp1.on("error", (err) => {
@@ -356,11 +364,11 @@ const executePipeline = (segments: string[]) => {
     console.error(`${cmd2.args[0]}: ${err.message}`);
   });
 
-  cp1.on("close", (code) => {
+  cp1.on("close", () => {
     cp2.stdin?.end();
   });
 
-  cp2.on("close", (code) => {
+  cp2.on("close", () => {
     rl.prompt();
   });
 };
