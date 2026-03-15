@@ -504,10 +504,6 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
           return `${num}  ${cmd}`;
         });
         
-        // Ensure we start on a new line if printing to terminal
-        if (!stdout) {
-          process.stdout.write("\n");
-        }
         writeOutput(historyLines.join("\n"));
       }
       rl.prompt();
