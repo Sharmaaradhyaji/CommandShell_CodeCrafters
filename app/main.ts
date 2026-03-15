@@ -183,7 +183,7 @@ const parseCommandArguments = (input: string): { args: string[]; stdoutFile: str
       j++;
       continue;
     }
-    if (part === ">>" && j + 1 < result.length) {
+    if ((part === ">>" || part === "1>>") && j + 1 < result.length) {
       stdoutFile = result[j + 1];
       j++;
       continue;
