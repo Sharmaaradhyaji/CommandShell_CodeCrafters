@@ -23,16 +23,15 @@ const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
 
 const handleCompletion = (line: string): [string[], string] => {
-  const trimmed = line.trim();
-  const words = trimmed.split(/\s+/);
+  const words = line.split(" ");
   const lastWord = words[words.length - 1];
+  const isCommand = words.length === 1;
 
   let completions: string[] = [];
 
   try {
-    if (words.length === 1) {
+    if (isCommand) {
       const pathDirs = (process.env.PATH || "").split(path.delimiter);
-
       const executables = pathDirs.flatMap((dir) => {
         try {
           return require("fs")
@@ -49,7 +48,6 @@ const handleCompletion = (line: string): [string[], string] => {
           return [];
         }
       });
-
       completions = [...shellBuiltins, ...executables];
     } else {
       completions = require("fs").readdirSync(process.cwd());
@@ -58,20 +56,19 @@ const handleCompletion = (line: string): [string[], string] => {
     completions = [];
   }
 
-  const hits = completions.filter(c => c.startsWith(lastWord));
+  let hits = completions.filter((c) => c.startsWith(lastWord));
+  hits = [...new Set(hits)];
 
   if (hits.length === 0) {
     process.stdout.write("\x07");
-    return [[], line];
+    return [[], lastWord];
   }
-
-  const prefix = line.slice(0, line.length - lastWord.length);
 
   if (hits.length === 1) {
-    return [[prefix + hits[0] + " "], lastWord];
+    return [[hits[0] + " "], lastWord];
   }
 
-  return [hits.map(h => prefix + h), lastWord];
+  return [hits, lastWord];
 };
 
 const parseCommandArguments = (input: string): string[] => {
