@@ -19,7 +19,7 @@ process.stdin.setRawMode(true);
 rl.setPrompt("$ ");
 rl.prompt();
 
-const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd", "cat"];
+const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
 let lastTabLine = "";
 
@@ -216,22 +216,6 @@ const getHistory = (parts: string[]) => {
   });
 };
 
-const processCatCommand = (parts: string[]) => {
-  const files = parts.slice(1);
-  if (files.length === 0) {
-    console.log("");
-    return;
-  }
-
-  for (const file of files) {
-    try {
-      const data = require("fs").readFileSync(file, "utf-8");
-      process.stdout.write(data);
-    } catch (err) {
-      console.log(`cat: ${file}: No such file or directory`);
-    }
-  }
-};
 
 let historyIndex = -1;
 
@@ -292,10 +276,6 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       break;
     case "cd":
       processTargetDirectory(parts[1]);
-      rl.prompt();
-      break;
-    case "cat":
-      processCatCommand(parts);
       rl.prompt();
       break;
     case "exit":
