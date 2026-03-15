@@ -347,11 +347,37 @@ const executePipeline = (segments: string[]) => {
   log(`Exec1: ${exec1}, Args1: ${JSON.stringify(cmd1.args.slice(1))}`);
   log(`Exec2: ${exec2}, Args2: ${JSON.stringify(cmd2.args.slice(1))}`);
 
-  const cp1 = spawn(exec1, cmd1.args.slice(1), { stdio: ["ignore", "pipe", "inherit"] });
-  const cp2 = spawn(exec2, cmd2.args.slice(1), { stdio: ["pipe", "inherit", "inherit"] });
+  let cp1, cp2;
+  try {
+    cp1 = spawn(exec1, cmd1.args.slice(1), { stdio: ["ignore", "pipe", "pipe"] });
+  } catch (err: any) {
+    log(`cp1 spawn throw: ${err.message}`);
+    console.error(`cp1 spawn throw: ${err.message}`);
+    rl.prompt();
+    return;
+  }
+
+  try {
+    cp2 = spawn(exec2, cmd2.args.slice(1), { stdio: ["pipe", "pipe", "pipe"] });
+  } catch (err: any) {
+    log(`cp2 spawn throw: ${err.message}`);
+    console.error(`cp2 spawn throw: ${err.message}`);
+    cp1.kill();
+    rl.prompt();
+    return;
+  }
 
   if (cp1.stdout && cp2.stdin) {
     cp1.stdout.pipe(cp2.stdin);
+  }
+  if (cp2.stdout) {
+    cp2.stdout.pipe(process.stdout);
+  }
+  if (cp1.stderr) {
+    cp1.stderr.pipe(process.stderr);
+  }
+  if (cp2.stderr) {
+    cp2.stderr.pipe(process.stderr);
   }
 
   cp1.on("spawn", () => log("cp1 spawned"));
