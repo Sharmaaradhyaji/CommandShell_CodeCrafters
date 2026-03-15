@@ -327,11 +327,6 @@ const splitByPipe = (line: string): string[] => {
 const executePipeline = (segments: string[]) => {
   if (segments.length < 2) return;
 
-  const logFile = "/tmp/shell_pipe_debug.log";
-  const log = (msg: string) => {
-    fs.appendFileSync(logFile, `${new Date().toISOString()} ${msg}\n`);
-  };
-
   const parsedCommands = segments.map(s => parseCommandArguments(s));
   const [cmd1, cmd2] = parsedCommands;
   const exec1 = findExecutablePath(cmd1.args[0]);
@@ -344,62 +339,28 @@ const executePipeline = (segments: string[]) => {
     return;
   }
 
-  log(`Exec1: ${exec1}, Args1: ${JSON.stringify(cmd1.args.slice(1))}`);
-  log(`Exec2: ${exec2}, Args2: ${JSON.stringify(cmd2.args.slice(1))}`);
-
-  let cp1, cp2;
-  try {
-    cp1 = spawn(exec1, cmd1.args.slice(1), { stdio: ["ignore", "pipe", "pipe"] });
-  } catch (err: any) {
-    log(`cp1 spawn throw: ${err.message}`);
-    console.error(`cp1 spawn throw: ${err.message}`);
-    rl.prompt();
-    return;
-  }
-
-  try {
-    cp2 = spawn(exec2, cmd2.args.slice(1), { stdio: ["pipe", "pipe", "pipe"] });
-  } catch (err: any) {
-    log(`cp2 spawn throw: ${err.message}`);
-    console.error(`cp2 spawn throw: ${err.message}`);
-    cp1.kill();
-    rl.prompt();
-    return;
-  }
+  const cp1 = spawn(exec1, cmd1.args.slice(1), { stdio: ["ignore", "pipe", "inherit"] });
+  const cp2 = spawn(exec2, cmd2.args.slice(1), { stdio: ["pipe", "inherit", "inherit"] });
 
   if (cp1.stdout && cp2.stdin) {
-    cp1.stdout.pipe(cp2.stdin);
+    cp1.stdout.on("data", (data) => {
+      cp2.stdin?.write(data);
+    });
   }
-  if (cp2.stdout) {
-    cp2.stdout.pipe(process.stdout);
-  }
-  if (cp1.stderr) {
-    cp1.stderr.pipe(process.stderr);
-  }
-  if (cp2.stderr) {
-    cp2.stderr.pipe(process.stderr);
-  }
-
-  cp1.on("spawn", () => log("cp1 spawned"));
-  cp2.on("spawn", () => log("cp2 spawned"));
 
   cp1.on("error", (err) => {
-    log(`cp1 error: ${err.message}`);
     console.error(`${cmd1.args[0]}: ${err.message}`);
   });
 
   cp2.on("error", (err) => {
-    log(`cp2 error: ${err.message}`);
     console.error(`${cmd2.args[0]}: ${err.message}`);
   });
 
   cp1.on("close", (code) => {
-    log(`cp1 closed with code ${code}`);
     cp2.stdin?.end();
   });
 
   cp2.on("close", (code) => {
-    log(`cp2 closed with code ${code}`);
     rl.prompt();
   });
 };
