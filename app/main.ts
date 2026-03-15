@@ -23,6 +23,18 @@ const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
 let lastTabLine = "";
 
+const getLongestCommonPrefix = (strs: string[]): string => {
+  if (strs.length === 0) return "";
+  let prefix = strs[0];
+  for (let i = 1; i < strs.length; i++) {
+    while (strs[i].indexOf(prefix) !== 0) {
+      prefix = prefix.substring(0, prefix.length - 1);
+      if (prefix === "") return "";
+    }
+  }
+  return prefix;
+};
+
 const handleCompletion = (line: string): [string[], string] => {
   const words = line.split(" ");
   const lastWord = words[words.length - 1];
@@ -57,7 +69,7 @@ const handleCompletion = (line: string): [string[], string] => {
     completions = [];
   }
 
-  let hits = completions.filter((c) => c.startsWith(lastWord));
+  let hits = completions.filter((c: string) => c.startsWith(lastWord));
   hits = [...new Set(hits)].sort();
 
   if (hits.length === 0) {
@@ -69,6 +81,12 @@ const handleCompletion = (line: string): [string[], string] => {
   if (hits.length === 1) {
     lastTabLine = "";
     return [[hits[0] + " "], lastWord];
+  }
+
+  const lcp = getLongestCommonPrefix(hits);
+  if (lcp.length > lastWord.length) {
+    lastTabLine = "";
+    return [[lcp], lastWord];
   }
 
   if (line === lastTabLine) {
