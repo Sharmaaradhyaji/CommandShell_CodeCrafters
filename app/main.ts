@@ -103,7 +103,7 @@ const handleCompletion = (line: string): [string[], string] => {
   return [[], lastWord];
 };
 
-const parseCommandArguments = (input: string): { args: string[]; outputFile: string | null } => {
+const parseCommandArguments = (input: string): { args: string[]; stdoutFile: string | null; stderrFile: string | null } => {
   const result: string[] = [];
   let current = "";
   let i = 0;
@@ -167,18 +167,26 @@ const parseCommandArguments = (input: string): { args: string[]; outputFile: str
     result.push(current);
   }
 
-  let outputFile: string | null = null;
+  let stdoutFile: string | null = null;
+  let stderrFile: string | null = null;
   const filteredArgs: string[] = [];
+
   for (let j = 0; j < result.length; j++) {
-    if ((result[j] === ">" || result[j] === "1>") && j + 1 < result.length) {
-      outputFile = result[j + 1];
-      j++; // skip filename
+    const part = result[j];
+    if ((part === ">" || part === "1>") && j + 1 < result.length) {
+      stdoutFile = result[j + 1];
+      j++;
       continue;
     }
-    filteredArgs.push(result[j]);
+    if (part === "2>" && j + 1 < result.length) {
+      stderrFile = result[j + 1];
+      j++;
+      continue;
+    }
+    filteredArgs.push(part);
   }
 
-  return { args: filteredArgs, outputFile };
+  return { args: filteredArgs, stdoutFile, stderrFile };
 };
 
 const findExecutablePath = (command: string): string | null => {
@@ -197,7 +205,7 @@ const findExecutablePath = (command: string): string | null => {
   return null;
 };
 
-const executablePath = (commandName: string, args: string[], outputFile: string | null) => {
+const executablePath = (commandName: string, args: string[], stdoutFile: string | null, stderrFile: string | null) => {
   const executablePath = findExecutablePath(commandName);
 
   if (!executablePath) {
@@ -207,17 +215,27 @@ const executablePath = (commandName: string, args: string[], outputFile: string 
   }
 
   let stdio: any = ["inherit", "inherit", "inherit"];
-  let fd: number | null = null;
+  let stdoutFd: number | null = null;
+  let stderrFd: number | null = null;
 
-  if (outputFile) {
-    const fs = require("node:fs");
-    const dir = path.dirname(outputFile);
+  const fs = require("node:fs");
+
+  if (stdoutFile) {
+    const dir = path.dirname(stdoutFile);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    // Using openSync to get a file descriptor, which is more reliably supported in stdio
-    fd = fs.openSync(outputFile, "w");
-    stdio[1] = fd;
+    stdoutFd = fs.openSync(stdoutFile, "w");
+    stdio[1] = stdoutFd;
+  }
+
+  if (stderrFile) {
+    const dir = path.dirname(stderrFile);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    stderrFd = fs.openSync(stderrFile, "w");
+    stdio[2] = stderrFd;
   }
 
   const child = spawn(executablePath, args, {
@@ -226,16 +244,14 @@ const executablePath = (commandName: string, args: string[], outputFile: string 
   });
 
   child.on("exit", (code: number | null) => {
-    if (fd !== null) {
-      require("node:fs").closeSync(fd);
-    }
+    if (stdoutFd !== null) fs.closeSync(stdoutFd);
+    if (stderrFd !== null) fs.closeSync(stderrFd);
     rl.prompt();
   });
 
   child.on("error", (err: Error) => {
-    if (fd !== null) {
-      require("node:fs").closeSync(fd);
-    }
+    if (stdoutFd !== null) fs.closeSync(stdoutFd);
+    if (stderrFd !== null) fs.closeSync(stderrFd);
     rl.prompt();
   });
 };
@@ -303,15 +319,15 @@ const setupHistoryNavigation = () => {
 };
 setupHistoryNavigation();
 
-const processShellCommand = (commandName: string, parts: string[], outputFile: string | null) => {
+const processShellCommand = (commandName: string, parts: string[], stdoutFile: string | null, stderrFile: string | null) => {
   const writeOutput = (text: string) => {
-    if (outputFile) {
+    if (stdoutFile) {
       const fs = require("node:fs");
-      const dir = path.dirname(outputFile);
+      const dir = path.dirname(stdoutFile);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
-      fs.writeFileSync(outputFile, text + "\n");
+      fs.writeFileSync(stdoutFile, text + "\n");
     } else {
       console.log(text);
     }
@@ -344,9 +360,6 @@ const processShellCommand = (commandName: string, parts: string[], outputFile: s
       rl.close();
       break;
     case "history":
-      // For history, let's keep it to console for now as writeOutput might overwrite if called in a loop
-      // But historySlice.forEach calls console.log multiple times.
-      // If we want to support redirection for history, we should buffer it.
       const count = parseInt(parts[1]) || 10;
       const startIndex = Math.max(commandHistory.length - count, 0);
       const historySlice = commandHistory.slice(startIndex);
@@ -355,7 +368,7 @@ const processShellCommand = (commandName: string, parts: string[], outputFile: s
       rl.prompt();
       break;
     default:
-      executablePath(commandName, parts.slice(1), outputFile);
+      executablePath(commandName, parts.slice(1), stdoutFile, stderrFile);
       break;
   }
 };
@@ -366,12 +379,12 @@ rl.on("line", (line) => {
     rl.prompt();
     return;
   }
-  const { args, outputFile } = parseCommandArguments(command);
+  const { args, stdoutFile, stderrFile } = parseCommandArguments(command);
   commandHistory.push(command);
   historyIndex = -1;
   lastTabLine = "";
   if (args.length > 0) {
-    processShellCommand(args[0], args, outputFile);
+    processShellCommand(args[0], args, stdoutFile, stderrFile);
   } else {
     rl.prompt();
   }
