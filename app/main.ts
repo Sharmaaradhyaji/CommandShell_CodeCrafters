@@ -407,11 +407,27 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
       rl.close();
       break;
     case "history":
-      const count = parseInt(parts[1]) || 10;
-      const startIndex = Math.max(commandHistory.length - count, 0);
-      const historySlice = commandHistory.slice(startIndex);
-      const historyText = historySlice.map((cmd, index) => `${startIndex + index + 1}  ${cmd}`).join("\n");
-      writeOutput(historyText);
+      if (parts[1] === "-r" && parts[2]) {
+        const filePath = parts[2];
+        try {
+          const content = fs.readFileSync(filePath, "utf-8");
+          const lines = content.split("\n");
+          for (const line of lines) {
+            const trimmedLine = line.trim();
+            if (trimmedLine !== "") {
+              commandHistory.push(trimmedLine);
+            }
+          }
+        } catch (err) {
+          writeError(`history: ${filePath}: No such file or directory`);
+        }
+      } else {
+        const count = parseInt(parts[1]) || 10;
+        const startIndex = Math.max(commandHistory.length - count, 0);
+        const historySlice = commandHistory.slice(startIndex);
+        const historyText = historySlice.map((cmd, index) => `${startIndex + index + 1}  ${cmd}`).join("\n");
+        writeOutput(historyText);
+      }
       rl.prompt();
       break;
     default:
