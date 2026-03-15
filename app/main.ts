@@ -23,6 +23,7 @@ rl.prompt();
 
 const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
 let commandHistory: string[] = [];
+let lastHistoryIndexAppended = 0;
 let lastTabLine = "";
 
 const getLongestCommonPrefix = (strs: string[]): string => {
@@ -430,6 +431,7 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
           }
           const historyText = commandHistory.join("\n") + "\n";
           fs.writeFileSync(filePath, historyText);
+          lastHistoryIndexAppended = commandHistory.length;
         } catch (error) {
           writeError(`history: ${filePath}: No such file or directory`);
         }
@@ -440,8 +442,12 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
           if (!fs.existsSync(dir)) {
             fs.mkdirSync(dir, { recursive: true });
           }
-          const historyText = commandHistory.join("\n") + "\n";
-          fs.appendFileSync(filePath, historyText);
+          const newEntries = commandHistory.slice(lastHistoryIndexAppended);
+          if (newEntries.length > 0) {
+            const historyText = newEntries.join("\n") + "\n";
+            fs.appendFileSync(filePath, historyText);
+            lastHistoryIndexAppended = commandHistory.length;
+          }
         } catch (error) {
           writeError(`history: ${filePath}: No such file or directory`);
         }
