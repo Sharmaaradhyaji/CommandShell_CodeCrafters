@@ -103,7 +103,12 @@ const handleCompletion = (line: string): [string[], string] => {
   return [[], lastWord];
 };
 
-const parseCommandArguments = (input: string): { args: string[]; stdoutFile: string | null; stderrFile: string | null } => {
+type Redirection = {
+  file: string;
+  append: boolean;
+};
+
+const parseCommandArguments = (input: string): { args: string[]; stdout: Redirection | null; stderr: Redirection | null } => {
   const result: string[] = [];
   let current = "";
   let i = 0;
@@ -167,31 +172,36 @@ const parseCommandArguments = (input: string): { args: string[]; stdoutFile: str
     result.push(current);
   }
 
-  let stdoutFile: string | null = null;
-  let stderrFile: string | null = null;
+  let stdout: Redirection | null = null;
+  let stderr: Redirection | null = null;
   const filteredArgs: string[] = [];
 
   for (let j = 0; j < result.length; j++) {
     const part = result[j];
     if ((part === ">" || part === "1>") && j + 1 < result.length) {
-      stdoutFile = result[j + 1];
-      j++;
-      continue;
-    }
-    if (part === "2>" && j + 1 < result.length) {
-      stderrFile = result[j + 1];
+      stdout = { file: result[j + 1], append: false };
       j++;
       continue;
     }
     if ((part === ">>" || part === "1>>") && j + 1 < result.length) {
-      stdoutFile = result[j + 1];
+      stdout = { file: result[j + 1], append: true };
+      j++;
+      continue;
+    }
+    if (part === "2>" && j + 1 < result.length) {
+      stderr = { file: result[j + 1], append: false };
+      j++;
+      continue;
+    }
+    if (part === "2>>" && j + 1 < result.length) {
+      stderr = { file: result[j + 1], append: true };
       j++;
       continue;
     }
     filteredArgs.push(part);
   }
 
-  return { args: filteredArgs, stdoutFile, stderrFile };
+  return { args: filteredArgs, stdout, stderr };
 };
 
 const findExecutablePath = (command: string): string | null => {
@@ -210,7 +220,7 @@ const findExecutablePath = (command: string): string | null => {
   return null;
 };
 
-const executablePath = (commandName: string, args: string[], stdoutFile: string | null, stderrFile: string | null) => {
+const executablePath = (commandName: string, args: string[], stdout: Redirection | null, stderr: Redirection | null) => {
   const executablePath = findExecutablePath(commandName);
 
   if (!executablePath) {
@@ -225,21 +235,21 @@ const executablePath = (commandName: string, args: string[], stdoutFile: string 
 
   const fs = require("node:fs");
 
-  if (stdoutFile) {
-    const dir = path.dirname(stdoutFile);
+  if (stdout) {
+    const dir = path.dirname(stdout.file);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    stdoutFd = fs.openSync(stdoutFile, "w");
+    stdoutFd = fs.openSync(stdout.file, stdout.append ? "a" : "w");
     stdio[1] = stdoutFd;
   }
 
-  if (stderrFile) {
-    const dir = path.dirname(stderrFile);
+  if (stderr) {
+    const dir = path.dirname(stderr.file);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    stderrFd = fs.openSync(stderrFile, "w");
+    stderrFd = fs.openSync(stderr.file, stderr.append ? "a" : "w");
     stdio[2] = stderrFd;
   }
 
@@ -324,33 +334,37 @@ const setupHistoryNavigation = () => {
 };
 setupHistoryNavigation();
 
-const processShellCommand = (commandName: string, parts: string[], stdoutFile: string | null, stderrFile: string | null) => {
+const processShellCommand = (commandName: string, parts: string[], stdout: Redirection | null, stderr: Redirection | null) => {
   const fs = require("node:fs");
 
-  // Ensure redirection files are created/truncated immediately
-  const ensureRedirection = (filePath: string | null) => {
-    if (!filePath) return;
-    const dir = path.dirname(filePath);
+  // Ensure redirection files are created/truncated if necessary
+  const ensureRedirection = (redirection: Redirection | null) => {
+    if (!redirection) return;
+    const dir = path.dirname(redirection.file);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    fs.writeFileSync(filePath, "");
+    if (!redirection.append) {
+      fs.writeFileSync(redirection.file, "");
+    } else if (!fs.existsSync(redirection.file)) {
+      fs.writeFileSync(redirection.file, "");
+    }
   };
 
-  ensureRedirection(stdoutFile);
-  ensureRedirection(stderrFile);
+  ensureRedirection(stdout);
+  ensureRedirection(stderr);
 
   const writeOutput = (text: string) => {
-    if (stdoutFile) {
-      fs.appendFileSync(stdoutFile, text + "\n");
+    if (stdout) {
+      fs.appendFileSync(stdout.file, text + "\n");
     } else {
       console.log(text);
     }
   };
 
   const writeError = (text: string) => {
-    if (stderrFile) {
-      fs.appendFileSync(stderrFile, text + "\n");
+    if (stderr) {
+      fs.appendFileSync(stderr.file, text + "\n");
     } else {
       console.error(text);
     }
@@ -401,7 +415,7 @@ const processShellCommand = (commandName: string, parts: string[], stdoutFile: s
       rl.prompt();
       break;
     default:
-      executablePath(commandName, parts.slice(1), stdoutFile, stderrFile);
+      executablePath(commandName, parts.slice(1), stdout, stderr);
       break;
   }
 };
@@ -412,12 +426,12 @@ rl.on("line", (line) => {
     rl.prompt();
     return;
   }
-  const { args, stdoutFile, stderrFile } = parseCommandArguments(command);
+  const { args, stdout, stderr } = parseCommandArguments(command);
   commandHistory.push(command);
   historyIndex = -1;
   lastTabLine = "";
   if (args.length > 0) {
-    processShellCommand(args[0], args, stdoutFile, stderrFile);
+    processShellCommand(args[0], args, stdout, stderr);
   } else {
     rl.prompt();
   }
