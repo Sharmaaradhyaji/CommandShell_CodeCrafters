@@ -324,6 +324,25 @@ const splitByPipe = (line: string): string[] => {
 
   return segments;
 };
+const executePipeline = (segments: string[]) => {
+  if (segments.length < 2) return;
+
+  const parsedCommands = segments.map(s => parseCommandArguments(s));
+  const [cmd1, cmd2] = parsedCommands;
+
+  const exec1 = findExecutablePath(cmd1.args[0]);
+  const exec2 = findExecutablePath(cmd2.args[0]);
+
+  if (!exec1) {
+    console.error(`${cmd1.args[0]}: command not found`);
+    rl.prompt();
+    return;
+  }
+  if (!exec2) {
+    console.error(`${cmd2.args[0]}: command not found`);
+    rl.prompt();
+    return;
+  }
 
   const cp1 = spawn(exec1, cmd1.args.slice(1), {
     stdio: ["inherit", "pipe", "inherit"]
