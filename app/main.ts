@@ -332,40 +332,30 @@ const executePipeline = (segments: string[]) => {
     fs.appendFileSync(logFile, `${new Date().toISOString()} ${msg}\n`);
   };
 
-  log(`Pipeline segments: ${JSON.stringify(segments)}`);
   const parsedCommands = segments.map(s => parseCommandArguments(s));
   const [cmd1, cmd2] = parsedCommands;
-
   const exec1 = findExecutablePath(cmd1.args[0]);
   const exec2 = findExecutablePath(cmd2.args[0]);
 
-  if (!exec1) {
-    console.error(`${cmd1.args[0]}: command not found`);
-    rl.prompt();
-    return;
-  }
-  if (!exec2) {
-    console.error(`${cmd2.args[0]}: command not found`);
+  if (!exec1 || !exec2) {
+    if (!exec1) console.error(`${cmd1.args[0]}: command not found`);
+    if (!exec2) console.error(`${cmd2.args[0]}: command not found`);
     rl.prompt();
     return;
   }
 
-  log(`Spawning cp1: ${exec1} ${JSON.stringify(cmd1.args.slice(1))}`);
-  const cp1 = spawn(exec1, cmd1.args.slice(1), {
-    stdio: ["ignore", "pipe", "inherit"]
-  });
+  log(`Exec1: ${exec1}, Args1: ${JSON.stringify(cmd1.args.slice(1))}`);
+  log(`Exec2: ${exec2}, Args2: ${JSON.stringify(cmd2.args.slice(1))}`);
 
-  log(`Spawning cp2: ${exec2} ${JSON.stringify(cmd2.args.slice(1))}`);
-  const cp2 = spawn(exec2, cmd2.args.slice(1), {
-    stdio: ["pipe", "inherit", "inherit"]
-  });
+  const cp1 = spawn(exec1, cmd1.args.slice(1), { stdio: ["ignore", "pipe", "inherit"] });
+  const cp2 = spawn(exec2, cmd2.args.slice(1), { stdio: ["pipe", "inherit", "inherit"] });
 
   if (cp1.stdout && cp2.stdin) {
-    cp1.stdout.on("data", (data) => {
-      log(`cp1 produced ${data.length} bytes`);
-    });
     cp1.stdout.pipe(cp2.stdin);
   }
+
+  cp1.on("spawn", () => log("cp1 spawned"));
+  cp2.on("spawn", () => log("cp2 spawned"));
 
   cp1.on("error", (err) => {
     log(`cp1 error: ${err.message}`);
