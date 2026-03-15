@@ -430,8 +430,8 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
             fs.mkdirSync(dir, { recursive: true });
           }
           const historyText = commandHistory.join("\n");
-          fs.writeFileSync(filePath, historyText);
           console.log("\n");
+          fs.writeFileSync(filePath, historyText);
         } catch (error) {
           writeError(`history: ${filePath}: No such file or directory`);
         }
