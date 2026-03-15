@@ -156,11 +156,12 @@ const handleCompletion = (line: string): [string[], string] => {
         // Fallback for errors
       }
       return path.basename(hit);
-    }).sort();
+    });
+    formattedHits.sort();
     
     process.stdout.write("\r\n" + formattedHits.join("  ") + "\r\n");
     rl.prompt(true);
-    // Do NOT reset lastTabLine here so subsequent tabs list matches
+    // lastTabLine remains 'line' so subsequent tabs keep listing
   } else {
     process.stdout.write("\x07");
     lastTabLine = line;
