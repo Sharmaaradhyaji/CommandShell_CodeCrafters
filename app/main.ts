@@ -1,16 +1,15 @@
-import { createInterface } from "readline";
-import path from "node:path";
+import { spawn } from "node:child_process";
 import { accessSync } from "node:fs";
 import { constants } from "node:fs/promises";
-import { spawn } from "node:child_process";
-import readline from "readline";
+import path from "node:path";
+import readline, { createInterface } from "readline";
 
 const rl = createInterface({
   input: process.stdin,
   output: process.stdout,
   completer: (line: string) => {
     return handleCompletion(line);
-  }
+  },
 });
 
 readline.emitKeypressEvents(process.stdin);
@@ -58,7 +57,8 @@ const handleCompletion = (line: string): [string[], string] => {
     completions = [];
   }
 
-  const hits = completions.filter(c => c.startsWith(lastWord));
+  let hits = completions.filter((c) => c.startsWith(lastWord));
+  hits = [...new Set(hits)];
 
   if (hits.length === 0) {
     process.stdout.write("\x07");
@@ -71,7 +71,7 @@ const handleCompletion = (line: string): [string[], string] => {
     return [[prefix + hits[0] + " "], lastWord];
   }
 
-  return [hits.map(h => prefix + h), lastWord];
+  return [hits.map((h) => prefix + h), lastWord];
 };
 
 const parseCommandArguments = (input: string): string[] => {
