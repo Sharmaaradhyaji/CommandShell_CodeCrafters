@@ -14,7 +14,9 @@ const rl = createInterface({
 });
 
 readline.emitKeypressEvents(process.stdin);
-process.stdin.setRawMode(true);
+if (process.stdin.isTTY) {
+  process.stdin.setRawMode(true);
+}
 
 rl.setPrompt("$ ");
 rl.prompt();
@@ -101,7 +103,7 @@ const handleCompletion = (line: string): [string[], string] => {
   return [[], lastWord];
 };
 
-const parseCommandArguments = (input: string): string[] => {
+const parseCommandArguments = (input: string): { args: string[]; outputFile: string | null } => {
   const result: string[] = [];
   let current = "";
   let i = 0;
@@ -165,7 +167,18 @@ const parseCommandArguments = (input: string): string[] => {
     result.push(current);
   }
 
-  return result;
+  let outputFile: string | null = null;
+  const filteredArgs: string[] = [];
+  for (let j = 0; j < result.length; j++) {
+    if ((result[j] === ">" || result[j] === "1>") && j + 1 < result.length) {
+      outputFile = result[j + 1];
+      j++; // skip filename
+      continue;
+    }
+    filteredArgs.push(result[j]);
+  }
+
+  return { args: filteredArgs, outputFile };
 };
 
 const findExecutablePath = (command: string): string | null => {
@@ -184,7 +197,7 @@ const findExecutablePath = (command: string): string | null => {
   return null;
 };
 
-const executablePath = (commandName: string, parts: string[]) => {
+const executablePath = (commandName: string, args: string[], outputFile: string | null) => {
   const executablePath = findExecutablePath(commandName);
 
   if (!executablePath) {
@@ -193,18 +206,32 @@ const executablePath = (commandName: string, parts: string[]) => {
     return;
   }
 
-  const args = parts.slice(1);
+  let stdio: any = ["inherit", "inherit", "inherit"];
+  let outStream: any = null;
+
+  if (outputFile) {
+    const fs = require("node:fs");
+    // Ensure parent directory exists
+    const dir = path.dirname(outputFile);
+    if (!require("node:fs").existsSync(dir)) {
+      require("node:fs").mkdirSync(dir, { recursive: true });
+    }
+    outStream = fs.createWriteStream(outputFile);
+    stdio[1] = outStream;
+  }
 
   const child = spawn(executablePath, args, {
-    stdio: "inherit",
+    stdio: stdio,
     argv0: commandName,
   });
 
   child.on("exit", (code) => {
+    if (outStream) outStream.end();
     rl.prompt();
   });
 
   child.on("error", (err) => {
+    if (outStream) outStream.end();
     rl.prompt();
   });
 };
@@ -272,24 +299,37 @@ const setupHistoryNavigation = () => {
 };
 setupHistoryNavigation();
 
-const processShellCommand = (commandName: string, parts: string[]) => {
+const processShellCommand = (commandName: string, parts: string[], outputFile: string | null) => {
+  const writeOutput = (text: string) => {
+    if (outputFile) {
+      const fs = require("node:fs");
+      const dir = path.dirname(outputFile);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(outputFile, text + "\n");
+    } else {
+      console.log(text);
+    }
+  };
+
   switch (commandName) {
     case "type":
       if (shellBuiltins.includes(parts[1])) {
-        console.log(`${parts[1]} is a shell builtin`);
+        writeOutput(`${parts[1]} is a shell builtin`);
       } else if (findExecutablePath(parts[1])) {
-        console.log(`${parts[1]} is ${findExecutablePath(parts[1])}`);
+        writeOutput(`${parts[1]} is ${findExecutablePath(parts[1])}`);
       } else {
-        console.log(`${parts[1]}: not found`);
+        writeOutput(`${parts[1]}: not found`);
       }
       rl.prompt();
       break;
     case "echo":
-      console.log(parts.slice(1).join(" "));
+      writeOutput(parts.slice(1).join(" "));
       rl.prompt();
       break;
     case "pwd":
-      console.log(process.cwd());
+      writeOutput(process.cwd());
       rl.prompt();
       break;
     case "cd":
@@ -300,22 +340,37 @@ const processShellCommand = (commandName: string, parts: string[]) => {
       rl.close();
       break;
     case "history":
-      getHistory(parts);
+      // For history, let's keep it to console for now as writeOutput might overwrite if called in a loop
+      // But historySlice.forEach calls console.log multiple times.
+      // If we want to support redirection for history, we should buffer it.
+      const count = parseInt(parts[1]) || 10;
+      const startIndex = Math.max(commandHistory.length - count, 0);
+      const historySlice = commandHistory.slice(startIndex);
+      const historyText = historySlice.map((cmd, index) => `${startIndex + index + 1}  ${cmd}`).join("\n");
+      writeOutput(historyText);
       rl.prompt();
       break;
     default:
-      executablePath(commandName, parts);
+      executablePath(commandName, parts.slice(1), outputFile);
       break;
   }
 };
 
 rl.on("line", (line) => {
   const command = line.trim();
-  const parts = parseCommandArguments(command);
+  if (command === "") {
+    rl.prompt();
+    return;
+  }
+  const { args, outputFile } = parseCommandArguments(command);
   commandHistory.push(command);
   historyIndex = -1;
   lastTabLine = "";
-  processShellCommand(parts[0], parts);
+  if (args.length > 0) {
+    processShellCommand(args[0], args, outputFile);
+  } else {
+    rl.prompt();
+  }
 });
 
 rl.on("close", () => {
