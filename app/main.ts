@@ -468,13 +468,7 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
       } else if (parts[1] === "-w" && parts[2]) {
         const filePath = parts[2];
         try {
-          const dir = path.dirname(filePath);
-          if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
-          }
-          const historyText = commandHistory.join("\n") + "\n";
-          fs.writeFileSync(filePath, historyText);
-          lastHistoryIndexAppended = commandHistory.length;
+          saveHistoryToPath(filePath);
         } catch (error) {
           writeError(`history: ${filePath}: No such file or directory`);
         }
