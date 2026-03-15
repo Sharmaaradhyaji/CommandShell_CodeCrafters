@@ -42,9 +42,7 @@ const loadHistory = () => {
         }
         lastHistoryIndexAppended = commandHistory.length;
       }
-    } catch (err) {
-      // silent
-    }
+    } catch (err) { }
   }
 };
 
@@ -82,29 +80,38 @@ const handleCompletion = (line: string): [string[], string] => {
   const isCommand = words.length === 1;
 
   let completions: string[] = [];
+  let prefixToMatch = lastWord;
 
   try {
-    if (isCommand) {
+    if (lastWord.includes("/")) {
+      const lastSlashIndex = lastWord.lastIndexOf("/");
+      const dirPart = lastWord.substring(0, lastSlashIndex + 1);
+      prefixToMatch = lastWord.substring(lastSlashIndex + 1);
+      const searchDir = dirPart === "" ? "./" : dirPart;
+
+      if (fs.existsSync(searchDir) && fs.lstatSync(searchDir).isDirectory()) {
+        const entries = fs.readdirSync(searchDir);
+        completions = entries.map((e) => dirPart + e);
+      }
+    } else if (isCommand) {
       const pathDirs = (process.env.PATH || "").split(path.delimiter);
       const executables = pathDirs.flatMap((dir) => {
         try {
-          return require("fs")
-            .readdirSync(dir)
-            .filter((f: string) => {
-              try {
-                accessSync(path.join(dir, f), constants.X_OK);
-                return true;
-              } catch {
-                return false;
-              }
-            });
+          return fs.readdirSync(dir).filter((f: string) => {
+            try {
+              accessSync(path.join(dir, f), constants.X_OK);
+              return true;
+            } catch {
+              return false;
+            }
+          });
         } catch {
           return [];
         }
       });
       completions = [...shellBuiltins, ...executables];
     } else {
-      completions = require("fs").readdirSync(process.cwd());
+      completions = fs.readdirSync(process.cwd());
     }
   } catch {
     completions = [];
@@ -446,7 +453,7 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
       if (process.env.HISTFILE) {
         try {
           saveHistoryToPath(process.env.HISTFILE);
-        } catch (err) {}
+        } catch (err) { }
       }
       rl.close();
       break;
@@ -488,13 +495,20 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
         } catch (error) {
           writeError(`history: ${filePath}: No such file or directory`);
         }
-      }
-      else {
+      } else {
         const count = parseInt(parts[1]) || 10;
         const startIndex = Math.max(commandHistory.length - count, 0);
         const historySlice = commandHistory.slice(startIndex);
-        const historyText = historySlice.map((cmd, index) => `${startIndex + index + 1}  ${cmd}`).join("\n");
-        writeOutput(historyText);
+        const historyLines = historySlice.map((cmd, index) => {
+          const num = (startIndex + index + 1).toString().padStart(5, " ");
+          return `${num}  ${cmd}`;
+        });
+        
+        // Ensure we start on a new line if printing to terminal
+        if (!stdout) {
+          process.stdout.write("\n");
+        }
+        writeOutput(historyLines.join("\n"));
       }
       rl.prompt();
       break;
