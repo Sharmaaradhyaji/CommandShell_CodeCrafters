@@ -147,10 +147,21 @@ const handleCompletion = (line: string): [string[], string] => {
   }
 
   if (line === lastTabLine) {
-    process.stdout.write("\r\n" + hits.join("  ") + "\r\n");
+    const formattedHits = hits.map((hit) => {
+      try {
+        if (fs.lstatSync(hit).isDirectory()) {
+          return hit + "/";
+        }
+      } catch {
+        // Fallback for errors
+      }
+      return hit;
+    });
+    process.stdout.write("\r\n" + formattedHits.join("  ") + "\r\n");
     rl.prompt();
     lastTabLine = "";
-  } else {
+  }
+ else {
     process.stdout.write("\x07");
     lastTabLine = line;
   }
