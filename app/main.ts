@@ -206,7 +206,7 @@ const executablePath = (commandName: string, args: string[], outputFile: string 
     return;
   }
 
-  let stdio: any = ["inherit", "inherit", "inherit"];
+  let stdio: any = ["inherit", "pipe", "inherit"];
   let outStream: any = null;
 
   if (outputFile) {
@@ -217,7 +217,8 @@ const executablePath = (commandName: string, args: string[], outputFile: string 
       require("node:fs").mkdirSync(dir, { recursive: true });
     }
     outStream = fs.createWriteStream(outputFile);
-    stdio[1] = outStream;
+  } else {
+    stdio[1] = "inherit";
   }
 
   const child = spawn(executablePath, args, {
@@ -225,13 +226,29 @@ const executablePath = (commandName: string, args: string[], outputFile: string 
     argv0: commandName,
   });
 
+  if (outStream && child.stdout) {
+    child.stdout.pipe(outStream);
+    child.stdout.on("error", (err) => {
+      // Handle broken pipe or other stream errors
+    });
+    outStream.on("error", (err) => {
+      // Handle write stream errors
+    });
+  }
+
   child.on("exit", (code) => {
-    if (outStream) outStream.end();
+    if (outStream) {
+      outStream.end();
+      outStream = null;
+    }
     rl.prompt();
   });
 
   child.on("error", (err) => {
-    if (outStream) outStream.end();
+    if (outStream) {
+      outStream.end();
+      outStream = null;
+    }
     rl.prompt();
   });
 };
