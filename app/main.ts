@@ -128,7 +128,16 @@ const handleCompletion = (line: string): [string[], string] => {
 
   if (hits.length === 1) {
     lastTabLine = "";
-    return [[hits[0] + " "], lastWord];
+    const hit = hits[0];
+    try {
+      const isDir = fs.lstatSync(hit).isDirectory();
+      if (isDir) {
+        return [[hit + "/"], lastWord];
+      }
+    } catch {
+      // Fallback for PATH executables or errors
+    }
+    return [[hit + " "], lastWord];
   }
 
   const lcp = getLongestCommonPrefix(hits);
