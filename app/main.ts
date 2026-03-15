@@ -320,16 +320,34 @@ const setupHistoryNavigation = () => {
 setupHistoryNavigation();
 
 const processShellCommand = (commandName: string, parts: string[], stdoutFile: string | null, stderrFile: string | null) => {
+  const fs = require("node:fs");
+
+  // Ensure redirection files are created/truncated immediately
+  const ensureRedirection = (filePath: string | null) => {
+    if (!filePath) return;
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(filePath, "");
+  };
+
+  ensureRedirection(stdoutFile);
+  ensureRedirection(stderrFile);
+
   const writeOutput = (text: string) => {
     if (stdoutFile) {
-      const fs = require("node:fs");
-      const dir = path.dirname(stdoutFile);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      fs.writeFileSync(stdoutFile, text + "\n");
+      fs.appendFileSync(stdoutFile, text + "\n");
     } else {
       console.log(text);
+    }
+  };
+
+  const writeError = (text: string) => {
+    if (stderrFile) {
+      fs.appendFileSync(stderrFile, text + "\n");
+    } else {
+      console.error(text);
     }
   };
 
@@ -353,7 +371,17 @@ const processShellCommand = (commandName: string, parts: string[], stdoutFile: s
       rl.prompt();
       break;
     case "cd":
-      processTargetDirectory(parts[1]);
+      const targetDir = parts[1] || process.env.HOME || "/";
+      if (targetDir === "~") {
+        process.chdir(process.env.HOME || "/");
+        rl.prompt();
+        return;
+      }
+      try {
+        process.chdir(targetDir);
+      } catch (err) {
+        writeError(`${targetDir}: No such file or directory`);
+      }
       rl.prompt();
       break;
     case "exit":
