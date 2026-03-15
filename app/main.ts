@@ -327,6 +327,12 @@ const splitByPipe = (line: string): string[] => {
 const executePipeline = (segments: string[]) => {
   if (segments.length < 2) return;
 
+  const logFile = "/tmp/shell_pipe_debug.log";
+  const log = (msg: string) => {
+    fs.appendFileSync(logFile, `${new Date().toISOString()} ${msg}\n`);
+  };
+
+  log(`Pipeline segments: ${JSON.stringify(segments)}`);
   const parsedCommands = segments.map(s => parseCommandArguments(s));
   const [cmd1, cmd2] = parsedCommands;
 
@@ -344,28 +350,40 @@ const executePipeline = (segments: string[]) => {
     return;
   }
 
+  log(`Spawning cp1: ${exec1} ${JSON.stringify(cmd1.args.slice(1))}`);
   const cp1 = spawn(exec1, cmd1.args.slice(1), {
-    stdio: ["inherit", "pipe", "inherit"]
+    stdio: ["ignore", "pipe", "inherit"]
   });
 
+  log(`Spawning cp2: ${exec2} ${JSON.stringify(cmd2.args.slice(1))}`);
   const cp2 = spawn(exec2, cmd2.args.slice(1), {
     stdio: ["pipe", "inherit", "inherit"]
   });
 
   if (cp1.stdout && cp2.stdin) {
+    cp1.stdout.on("data", (data) => {
+      log(`cp1 produced ${data.length} bytes`);
+    });
     cp1.stdout.pipe(cp2.stdin);
   }
 
   cp1.on("error", (err) => {
+    log(`cp1 error: ${err.message}`);
     console.error(`${cmd1.args[0]}: ${err.message}`);
   });
 
   cp2.on("error", (err) => {
+    log(`cp2 error: ${err.message}`);
     console.error(`${cmd2.args[0]}: ${err.message}`);
   });
 
-  // Re-display prompt only after the last command finished
-  cp2.on("close", () => {
+  cp1.on("close", (code) => {
+    log(`cp1 closed with code ${code}`);
+    cp2.stdin?.end();
+  });
+
+  cp2.on("close", (code) => {
+    log(`cp2 closed with code ${code}`);
     rl.prompt();
   });
 };
