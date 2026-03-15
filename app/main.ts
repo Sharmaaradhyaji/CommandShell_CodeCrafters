@@ -329,8 +329,10 @@ const splitByPipe = (line: string): string[] => {
 const executePipeline = (segments: string[]) => {
   if (segments.length < 2) return;
 
+  console.error(`DEBUG: Pipeline segments: ${JSON.stringify(segments)}`);
   const parsedCommands = segments.map(s => parseCommandArguments(s));
   const [cmd1, cmd2] = parsedCommands;
+  console.error(`DEBUG: cmd1: ${JSON.stringify(cmd1.args)}, cmd2: ${JSON.stringify(cmd2.args)}`);
 
   const exec1 = findExecutablePath(cmd1.args[0]);
   const exec2 = findExecutablePath(cmd2.args[0]);
