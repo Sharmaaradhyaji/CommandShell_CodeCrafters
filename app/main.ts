@@ -19,8 +19,9 @@ process.stdin.setRawMode(true);
 rl.setPrompt("$ ");
 rl.prompt();
 
-const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd"];
+const shellBuiltins = ["type", "echo", "exit", "pwd", "history", "cd", "cat"];
 let commandHistory: string[] = [];
+let lastTabLine = "";
 
 const handleCompletion = (line: string): [string[], string] => {
   const words = line.split(" ");
@@ -57,18 +58,30 @@ const handleCompletion = (line: string): [string[], string] => {
   }
 
   let hits = completions.filter((c) => c.startsWith(lastWord));
-  hits = [...new Set(hits)];
+  hits = [...new Set(hits)].sort();
 
   if (hits.length === 0) {
     process.stdout.write("\x07");
+    lastTabLine = "";
     return [[], lastWord];
   }
 
   if (hits.length === 1) {
+    lastTabLine = "";
     return [[hits[0] + " "], lastWord];
   }
 
-  return [hits, lastWord];
+  if (line === lastTabLine) {
+    process.stdout.write("\r\n" + hits.join("  ") + "\r\n");
+    rl.prompt();
+    rl.write(line);
+    lastTabLine = "";
+  } else {
+    process.stdout.write("\x07");
+    lastTabLine = line;
+  }
+
+  return [[], lastWord];
 };
 
 const parseCommandArguments = (input: string): string[] => {
