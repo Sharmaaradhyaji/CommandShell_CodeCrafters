@@ -150,18 +150,18 @@ const handleCompletion = (line: string): [string[], string] => {
     const formattedHits = hits.map((hit) => {
       try {
         if (fs.lstatSync(hit).isDirectory()) {
-          return hit + "/";
+          return path.basename(hit) + "/";
         }
       } catch {
         // Fallback for errors
       }
-      return hit;
-    });
+      return path.basename(hit);
+    }).sort();
+    
     process.stdout.write("\r\n" + formattedHits.join("  ") + "\r\n");
-    rl.prompt();
-    lastTabLine = "";
-  }
- else {
+    rl.prompt(true);
+    // Do NOT reset lastTabLine here so subsequent tabs list matches
+  } else {
     process.stdout.write("\x07");
     lastTabLine = line;
   }
