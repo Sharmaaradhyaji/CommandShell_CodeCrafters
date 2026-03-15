@@ -206,19 +206,18 @@ const executablePath = (commandName: string, args: string[], outputFile: string 
     return;
   }
 
-  let stdio: any = ["inherit", "pipe", "inherit"];
-  let outStream: any = null;
+  let stdio: any = ["inherit", "inherit", "inherit"];
+  let fd: number | null = null;
 
   if (outputFile) {
     const fs = require("node:fs");
-    // Ensure parent directory exists
     const dir = path.dirname(outputFile);
-    if (!require("node:fs").existsSync(dir)) {
-      require("node:fs").mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
     }
-    outStream = fs.createWriteStream(outputFile);
-  } else {
-    stdio[1] = "inherit";
+    // Using openSync to get a file descriptor, which is more reliably supported in stdio
+    fd = fs.openSync(outputFile, "w");
+    stdio[1] = fd;
   }
 
   const child = spawn(executablePath, args, {
@@ -226,28 +225,16 @@ const executablePath = (commandName: string, args: string[], outputFile: string 
     argv0: commandName,
   });
 
-  if (outStream && child.stdout) {
-    child.stdout.pipe(outStream);
-    child.stdout.on("error", (err) => {
-      // Handle broken pipe or other stream errors
-    });
-    outStream.on("error", (err) => {
-      // Handle write stream errors
-    });
-  }
-
-  child.on("exit", (code) => {
-    if (outStream) {
-      outStream.end();
-      outStream = null;
+  child.on("exit", (code: number | null) => {
+    if (fd !== null) {
+      require("node:fs").closeSync(fd);
     }
     rl.prompt();
   });
 
-  child.on("error", (err) => {
-    if (outStream) {
-      outStream.end();
-      outStream = null;
+  child.on("error", (err: Error) => {
+    if (fd !== null) {
+      require("node:fs").closeSync(fd);
     }
     rl.prompt();
   });
