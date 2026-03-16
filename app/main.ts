@@ -327,48 +327,63 @@ const splitByPipe = (line: string): string[] => {
 const executePipeline = (segments: string[]) => {
   if (segments.length < 2) return;
 
+  const logFile = "/tmp/shell_pipe_debug.log";
+  const log = (msg: string) => {
+    fs.appendFileSync(logFile, `${new Date().toISOString()} ${msg}\n`);
+  };
+
+  log(`Pipeline segments: ${JSON.stringify(segments)}`);
   const parsedCommands = segments.map(s => parseCommandArguments(s));
   const [cmd1, cmd2] = parsedCommands;
+
   const exec1 = findExecutablePath(cmd1.args[0]);
   const exec2 = findExecutablePath(cmd2.args[0]);
 
-  if (!exec1 || !exec2) {
-    if (!exec1) console.log(`${cmd1.args[0]}: command not found`);
-    if (!exec2) console.log(`${cmd2.args[0]}: command not found`);
+  if (!exec1) {
+    console.error(`${cmd1.args[0]}: command not found`);
+    rl.prompt();
+    return;
+  }
+  if (!exec2) {
+    console.error(`${cmd2.args[0]}: command not found`);
     rl.prompt();
     return;
   }
 
-  const cp1 = spawn(exec1, cmd1.args.slice(1), { stdio: ["ignore", "pipe", "pipe"] });
-  const cp2 = spawn(exec2, cmd2.args.slice(1), { stdio: ["pipe", "pipe", "pipe"] });
+  log(`Spawning cp1: ${exec1} ${JSON.stringify(cmd1.args.slice(1))}`);
+  const cp1 = spawn(exec1, cmd1.args.slice(1), {
+    stdio: ["ignore", "pipe", "inherit"]
+  });
+
+  log(`Spawning cp2: ${exec2} ${JSON.stringify(cmd2.args.slice(1))}`);
+  const cp2 = spawn(exec2, cmd2.args.slice(1), {
+    stdio: ["pipe", "inherit", "inherit"]
+  });
 
   if (cp1.stdout && cp2.stdin) {
+    cp1.stdout.on("data", (data) => {
+      log(`cp1 produced ${data.length} bytes`);
+    });
     cp1.stdout.pipe(cp2.stdin);
   }
 
-  if (cp2.stdout) {
-    cp2.stdout.pipe(process.stdout);
-  }
-  if (cp2.stderr) {
-    cp2.stderr.pipe(process.stderr);
-  }
-  if (cp1.stderr) {
-    cp1.stderr.pipe(process.stderr);
-  }
-
   cp1.on("error", (err) => {
+    log(`cp1 error: ${err.message}`);
     console.error(`${cmd1.args[0]}: ${err.message}`);
   });
 
   cp2.on("error", (err) => {
+    log(`cp2 error: ${err.message}`);
     console.error(`${cmd2.args[0]}: ${err.message}`);
   });
 
-  cp1.on("close", () => {
+  cp1.on("close", (code) => {
+    log(`cp1 closed with code ${code}`);
     cp2.stdin?.end();
   });
 
-  cp2.on("close", () => {
+  cp2.on("close", (code) => {
+    log(`cp2 closed with code ${code}`);
     rl.prompt();
   });
 };
@@ -385,6 +400,8 @@ const executablePath = (commandName: string, args: string[], stdout: Redirection
   let stdio: any = ["inherit", "inherit", "inherit"];
   let stdoutFd: number | null = null;
   let stderrFd: number | null = null;
+
+  const fs = require("node:fs");
 
   if (stdout) {
     const dir = path.dirname(stdout.file);
@@ -486,6 +503,7 @@ const setupHistoryNavigation = () => {
 setupHistoryNavigation();
 
 const processShellCommand = (commandName: string, parts: string[], stdout: Redirection | null, stderr: Redirection | null) => {
+  const fs = require("node:fs");
 
   // Ensure redirection files are created/truncated if necessary
   const ensureRedirection = (redirection: Redirection | null) => {
