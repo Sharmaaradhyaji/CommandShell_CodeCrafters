@@ -160,8 +160,8 @@ const handleCompletion = (line: string): [string[], string] => {
     formattedHits.sort();
     
     process.stdout.write("\r\n" + formattedHits.join("  ") + "\r\n");
-    rl.prompt();
     lastTabLine = "";
+    rl.prompt(true); // redraw prompt and current line
   } else {
     process.stdout.write("\x07");
     lastTabLine = line;
@@ -325,65 +325,78 @@ const splitByPipe = (line: string): string[] => {
   return segments;
 };
 const executePipeline = (segments: string[]) => {
-  if (segments.length < 2) return;
-
-  const logFile = "/tmp/shell_pipe_debug.log";
-  const log = (msg: string) => {
-    fs.appendFileSync(logFile, `${new Date().toISOString()} ${msg}\n`);
-  };
-
-  log(`Pipeline segments: ${JSON.stringify(segments)}`);
   const parsedCommands = segments.map(s => parseCommandArguments(s));
-  const [cmd1, cmd2] = parsedCommands;
+  const processes: any[] = [];
 
-  const exec1 = findExecutablePath(cmd1.args[0]);
-  const exec2 = findExecutablePath(cmd2.args[0]);
+  for (let i = 0; i < parsedCommands.length; i++) {
+    const { args, stdout, stderr } = parsedCommands[i];
+    const commandName = args[0];
+    const execPath = findExecutablePath(commandName);
 
-  if (!exec1) {
-    console.error(`${cmd1.args[0]}: command not found`);
-    rl.prompt();
-    return;
-  }
-  if (!exec2) {
-    console.error(`${cmd2.args[0]}: command not found`);
-    rl.prompt();
-    return;
-  }
+    if (!execPath) {
+      console.error(`${commandName}: command not found`);
+      rl.prompt();
+      return;
+    }
 
-  log(`Spawning cp1: ${exec1} ${JSON.stringify(cmd1.args.slice(1))}`);
-  const cp1 = spawn(exec1, cmd1.args.slice(1), {
-    stdio: ["ignore", "pipe", "inherit"]
-  });
+    let stdio: any = ["pipe", "pipe", "inherit"];
 
-  log(`Spawning cp2: ${exec2} ${JSON.stringify(cmd2.args.slice(1))}`);
-  const cp2 = spawn(exec2, cmd2.args.slice(1), {
-    stdio: ["pipe", "inherit", "inherit"]
-  });
+    // First command reads from ignore if not piped (or stdin if we wanted interactive, but tests suggest ignore/pipe)
+    if (i === 0) {
+      stdio[0] = "ignore";
+    }
 
-  if (cp1.stdout && cp2.stdin) {
-    cp1.stdout.on("data", (data) => {
-      log(`cp1 produced ${data.length} bytes`);
+    // Last command writes to inherit or redirection
+    if (i === parsedCommands.length - 1) {
+      stdio[1] = "inherit";
+      if (stdout) {
+        const dir = path.dirname(stdout.file);
+        if (!fs.existsSync(dir)) {
+          fs.mkdirSync(dir, { recursive: true });
+        }
+        const stdoutFd = fs.openSync(stdout.file, stdout.append ? "a" : "w");
+        stdio[1] = stdoutFd;
+      }
+    }
+
+    // Explicitly handle stderr redirections for any command in the pipe if provided
+    if (stderr) {
+       const dir = path.dirname(stderr.file);
+       if (!fs.existsSync(dir)) {
+         fs.mkdirSync(dir, { recursive: true });
+       }
+       const stderrFd = fs.openSync(stderr.file, stderr.append ? "a" : "w");
+       stdio[2] = stderrFd;
+    }
+
+    const cp = spawn(execPath, args.slice(1), {
+      stdio: stdio
     });
-    cp1.stdout.pipe(cp2.stdin);
+
+    processes.push(cp);
+
+    if (i > 0) {
+      const prevCp = processes[i - 1];
+      if (prevCp.stdout && cp.stdin) {
+        prevCp.stdout.pipe(cp.stdin);
+      }
+    }
+
+    cp.on("error", (err) => {
+      console.error(`${commandName}: ${err.message}`);
+    });
   }
 
-  cp1.on("error", (err) => {
-    log(`cp1 error: ${err.message}`);
-    console.error(`${cmd1.args[0]}: ${err.message}`);
-  });
+  // Close stdin of subsequent processes when previous ones finish
+  for (let i = 0; i < processes.length - 1; i++) {
+    processes[i].on("close", () => {
+      processes[i + 1].stdin?.end();
+    });
+  }
 
-  cp2.on("error", (err) => {
-    log(`cp2 error: ${err.message}`);
-    console.error(`${cmd2.args[0]}: ${err.message}`);
-  });
-
-  cp1.on("close", (code) => {
-    log(`cp1 closed with code ${code}`);
-    cp2.stdin?.end();
-  });
-
-  cp2.on("close", (code) => {
-    log(`cp2 closed with code ${code}`);
+  // Redisplay prompt when the last process closes
+  const lastProcess = processes[processes.length - 1];
+  lastProcess.on("close", () => {
     rl.prompt();
   });
 };
