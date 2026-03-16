@@ -337,6 +337,7 @@ const executePipeline = (segments: string[]) => {
 
     if (isBuiltin) {
       const outStream = i < parsedCommands.length - 1 ? pipes[i] : undefined;
+      // console.error(`Builtin ${commandName}: outStream provided? ${!!outStream}`);
       
       processShellCommand(commandName, args, stdout, stderr, {
         outputStream: outStream,
@@ -544,6 +545,7 @@ const processShellCommand = (
   ensureRedirection(stderr);
 
   const writeOutput = (text: string) => {
+    // process.stderr.write(`DEBUG: writeOutput("${text}"), stdout=${!!stdout}, outputStream=${!!options.outputStream}\n`);
     if (stdout) {
       fs.appendFileSync(stdout.file, text + "\n");
     } else if (options.outputStream) {
