@@ -5,6 +5,7 @@ import { constants } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import readline from "readline";
 import * as fs from "node:fs";
+import { PassThrough } from "node:stream";
 
 const rl = createInterface({
   input: process.stdin,
@@ -326,79 +327,77 @@ const splitByPipe = (line: string): string[] => {
 };
 const executePipeline = (segments: string[]) => {
   const parsedCommands = segments.map(s => parseCommandArguments(s));
-  const processes: any[] = [];
+  const processes: (any | null)[] = [];
+  const pipes: PassThrough[] = segments.slice(0, -1).map(() => new PassThrough());
 
   for (let i = 0; i < parsedCommands.length; i++) {
     const { args, stdout, stderr } = parsedCommands[i];
     const commandName = args[0];
-    const execPath = findExecutablePath(commandName);
+    const isBuiltin = shellBuiltins.includes(commandName);
 
-    if (!execPath) {
-      console.error(`${commandName}: command not found`);
-      rl.prompt();
-      return;
-    }
+    if (isBuiltin) {
+      const outStream = i < parsedCommands.length - 1 ? pipes[i] : undefined;
+      
+      processShellCommand(commandName, args, stdout, stderr, {
+        outputStream: outStream,
+        skipPrompt: true
+      });
 
-    let stdio: any = ["pipe", "pipe", "inherit"];
+      if (outStream) {
+        outStream.end();
+      }
 
-    // First command reads from ignore if not piped (or stdin if we wanted interactive, but tests suggest ignore/pipe)
-    if (i === 0) {
-      stdio[0] = "ignore";
-    }
+      processes.push(null);
+    } else {
+      const execPath = findExecutablePath(commandName);
+      if (!execPath) {
+        console.error(`${commandName}: command not found`);
+        rl.prompt();
+        return;
+      }
 
-    // Last command writes to inherit or redirection
-    if (i === parsedCommands.length - 1) {
-      stdio[1] = "inherit";
-      if (stdout) {
-        const dir = path.dirname(stdout.file);
-        if (!fs.existsSync(dir)) {
-          fs.mkdirSync(dir, { recursive: true });
+      let stdio: any = ["pipe", "pipe", "inherit"];
+      if (i === 0) stdio[0] = "ignore";
+      if (i === parsedCommands.length - 1) {
+        stdio[1] = "inherit";
+        if (stdout) {
+          const dir = path.dirname(stdout.file);
+          if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+          const stdoutFd = fs.openSync(stdout.file, stdout.append ? "a" : "w");
+          stdio[1] = stdoutFd;
         }
-        const stdoutFd = fs.openSync(stdout.file, stdout.append ? "a" : "w");
-        stdio[1] = stdoutFd;
       }
-    }
 
-    // Explicitly handle stderr redirections for any command in the pipe if provided
-    if (stderr) {
-       const dir = path.dirname(stderr.file);
-       if (!fs.existsSync(dir)) {
-         fs.mkdirSync(dir, { recursive: true });
-       }
-       const stderrFd = fs.openSync(stderr.file, stderr.append ? "a" : "w");
-       stdio[2] = stderrFd;
-    }
-
-    const cp = spawn(execPath, args.slice(1), {
-      stdio: stdio
-    });
-
-    processes.push(cp);
-
-    if (i > 0) {
-      const prevCp = processes[i - 1];
-      if (prevCp.stdout && cp.stdin) {
-        prevCp.stdout.pipe(cp.stdin);
+      if (stderr) {
+        const dir = path.dirname(stderr.file);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        const stderrFd = fs.openSync(stderr.file, stderr.append ? "a" : "w");
+        stdio[2] = stderrFd;
       }
-    }
 
-    cp.on("error", (err) => {
-      console.error(`${commandName}: ${err.message}`);
-    });
+      const cp = spawn(execPath, args.slice(1), { stdio });
+      processes.push(cp);
+
+      if (i > 0 && cp.stdin) {
+        pipes[i - 1].pipe(cp.stdin);
+      }
+      if (i < parsedCommands.length - 1 && cp.stdout) {
+        cp.stdout.pipe(pipes[i]);
+      }
+
+      cp.on("error", (err) => {
+        console.error(`${commandName}: ${err.message}`);
+      });
+    }
   }
 
-  // Close stdin of subsequent processes when previous ones finish
-  for (let i = 0; i < processes.length - 1; i++) {
-    processes[i].on("close", () => {
-      processes[i + 1].stdin?.end();
-    });
-  }
-
-  // Redisplay prompt when the last process closes
-  const lastProcess = processes[processes.length - 1];
-  lastProcess.on("close", () => {
+  // Handle closing pipes and prompt
+  const lastProc = processes[processes.length - 1];
+  if (lastProc) {
+    lastProc.on("close", () => rl.prompt());
+  } else {
     rl.prompt();
-  });
+  }
 };
 
 const executablePath = (commandName: string, args: string[], stdout: Redirection | null, stderr: Redirection | null) => {
@@ -515,10 +514,19 @@ const setupHistoryNavigation = () => {
 };
 setupHistoryNavigation();
 
-const processShellCommand = (commandName: string, parts: string[], stdout: Redirection | null, stderr: Redirection | null) => {
+const processShellCommand = (
+  commandName: string,
+  parts: string[],
+  stdout: Redirection | null,
+  stderr: Redirection | null,
+  options: {
+    outputStream?: NodeJS.WritableStream;
+    errorStream?: NodeJS.WritableStream;
+    skipPrompt?: boolean;
+  } = {}
+) => {
   const fs = require("node:fs");
 
-  // Ensure redirection files are created/truncated if necessary
   const ensureRedirection = (redirection: Redirection | null) => {
     if (!redirection) return;
     const dir = path.dirname(redirection.file);
@@ -538,16 +546,20 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
   const writeOutput = (text: string) => {
     if (stdout) {
       fs.appendFileSync(stdout.file, text + "\n");
+    } else if (options.outputStream) {
+      options.outputStream.write(text + "\n");
     } else {
-      console.log(text);
+      process.stdout.write(text + "\n");
     }
   };
 
   const writeError = (text: string) => {
     if (stderr) {
       fs.appendFileSync(stderr.file, text + "\n");
+    } else if (options.errorStream) {
+      options.errorStream.write(text + "\n");
     } else {
-      console.error(text);
+      process.stderr.write(text + "\n");
     }
   };
 
@@ -560,21 +572,21 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
       } else {
         writeOutput(`${parts[1]}: not found`);
       }
-      rl.prompt();
+      if (!options.skipPrompt) rl.prompt();
       break;
     case "echo":
       writeOutput(parts.slice(1).join(" "));
-      rl.prompt();
+      if (!options.skipPrompt) rl.prompt();
       break;
     case "pwd":
       writeOutput(process.cwd());
-      rl.prompt();
+      if (!options.skipPrompt) rl.prompt();
       break;
     case "cd":
       const targetDir = parts[1] || process.env.HOME || "/";
       if (targetDir === "~") {
         process.chdir(process.env.HOME || "/");
-        rl.prompt();
+        if (!options.skipPrompt) rl.prompt();
         return;
       }
       try {
@@ -582,7 +594,7 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
       } catch (err) {
         writeError(`${targetDir}: No such file or directory`);
       }
-      rl.prompt();
+      if (!options.skipPrompt) rl.prompt();
       break;
     case "exit":
       if (process.env.HISTFILE) {
@@ -641,7 +653,7 @@ const processShellCommand = (commandName: string, parts: string[], stdout: Redir
         
         writeOutput(historyLines.join("\n"));
       }
-      rl.prompt();
+      if (!options.skipPrompt) rl.prompt();
       break;
     default:
       executablePath(commandName, parts.slice(1), stdout, stderr);
